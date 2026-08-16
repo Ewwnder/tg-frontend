@@ -3,7 +3,30 @@ import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CadastroScreen() {
+  const [cpf, setCpf] = useState('');
+  const [nome, setNome] = useState('');
+  const [telefone, setTelefone] = useState('');
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
+  const [confirmarSenha, setConfirmarSenha] = useState('');
   const [aceitoTermos, setAceitoTermos] = useState(false);
+
+  const mascaraCPF = (value:string) => {
+    return value
+      .replace(/\D/g, '')
+      .replace(/(\d{3})(\d)/, '$1.$2')
+      .replace(/(\d{3})(\d)/, '$1.$2')
+      .replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+      .substring(0, 14);
+  };
+
+  const mascaraTelefone = (value:string) => {
+    return value
+      .replace(/\D/g, '')
+      .replace(/(\d{2})(\d)/, '($1) $2')
+      .replace(/(\d{5})(\d)/, '$1-$2')
+      .substring(0, 15);
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -17,9 +40,12 @@ export default function CadastroScreen() {
             </Text>
             <TextInput 
               style={styles.entrada}
-              placeholder='Informe somente números'
+              placeholder='000.000.000-00'
               placeholderTextColor="#888"
               keyboardType='numeric'
+              value={cpf}
+              onChangeText={(text) => setCpf(mascaraCPF(text))}
+              maxLength={14}
             />
           </View>
 
@@ -31,6 +57,8 @@ export default function CadastroScreen() {
               style={styles.entrada}
               placeholder='Informe seu nome'
               placeholderTextColor="#888"
+              value={nome}
+              onChangeText={setNome}
             />
           </View>
 
@@ -40,9 +68,12 @@ export default function CadastroScreen() {
             </Text>
             <TextInput 
               style={styles.entrada}
-              placeholder='Informe o número com o DDD'
+              placeholder='(00) 00000-0000'
               placeholderTextColor="#888"
               keyboardType='phone-pad'
+              value={telefone}
+              onChangeText={(text) => setTelefone(mascaraTelefone(text))}
+              maxLength={15}
             />
           </View>
 
@@ -56,6 +87,8 @@ export default function CadastroScreen() {
               placeholderTextColor="#888"
               keyboardType='email-address'
               autoCapitalize="none"
+              value={email}
+              onChangeText={setEmail}
             />
           </View>
 
@@ -68,6 +101,8 @@ export default function CadastroScreen() {
               placeholder='Informe sua senha'
               placeholderTextColor="#888"
               secureTextEntry
+              value={senha}
+              onChangeText={setSenha}
             />
           </View>
 
@@ -80,6 +115,8 @@ export default function CadastroScreen() {
               placeholder='Informe novamente a sua senha'
               placeholderTextColor="#888"
               secureTextEntry
+              value={confirmarSenha}
+              onChangeText={setConfirmarSenha}
             />
           </View>
 
