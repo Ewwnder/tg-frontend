@@ -4,12 +4,41 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CadastroScreen() {
   const [cpf, setCpf] = useState('');
+  const [cpfInvalido, setCpfInvalido] = useState(false);
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [confirmarSenha, setConfirmarSenha] = useState('');
+  const [exibirSenha, setExibirSenha] = useState(false);
+  const [exibirConfirmarSenha, setExibirConfirmarSenha] = useState(false);
   const [aceitoTermos, setAceitoTermos] = useState(false);
+
+  const validarCPF = (strCPF: string) => {
+    const cpfLimpo = strCPF.replace(/\D/g, '');
+    
+    if (cpfLimpo.length !== 11 || /^(\d)\1{10}$/.test(cpfLimpo)) return false;
+
+    let soma = 0;
+    let resto;
+
+    for (let i = 1; i <= 9; i++) {
+      soma += parseInt(cpfLimpo.substring(i - 1, i)) * (11 - i);
+    }
+    resto = (soma * 10) % 11;
+    if (resto === 10 || resto === 11) resto = 0;
+    if (resto !== parseInt(cpfLimpo.substring(9, 10))) return false;
+
+    soma = 0;
+    for (let i = 1; i <= 10; i++) {
+      soma += parseInt(cpfLimpo.substring(i - 1, i)) * (12 - i);
+    }
+    resto = (soma * 10) % 11;
+    if (resto === 10 || resto === 11) resto = 0;
+    if (resto !== parseInt(cpfLimpo.substring(10, 11))) return false;
+
+    return true;
+  };
 
   const mascaraCPF = (value:string) => {
     return value
@@ -28,6 +57,30 @@ export default function CadastroScreen() {
       .substring(0, 15);
   };
 
+  const handleCpfChange = (text:string) => {
+    setCpf(mascaraCPF(text));
+    if (cpfInvalido) setCpfInvalido(false);
+  };
+
+  const handleCpfBlur = () => {
+    if (cpf.length > 0 && !validarCPF(cpf)) {
+      setCpfInvalido(true);
+    } else {
+      setCpfInvalido(false);
+    }
+  };
+
+  const formularioValido = 
+    cpf.length === 14 &&
+    !cpfInvalido &&
+    nome.trim().length > 0 &&
+    telefone.length >= 14 &&
+    email.includes('@') &&
+    senha.length > 0 &&
+    confirmarSenha.length > 0 &&
+    senha === confirmarSenha &&
+    aceitoTermos;
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -39,14 +92,16 @@ export default function CadastroScreen() {
               CPF <Text style={styles.asterisco}>*</Text>
             </Text>
             <TextInput 
-              style={styles.entrada}
+              style={[styles.entrada, cpfInvalido && styles.entradaErro]}
               placeholder='000.000.000-00'
               placeholderTextColor="#888"
               keyboardType='numeric'
               value={cpf}
-              onChangeText={(text) => setCpf(mascaraCPF(text))}
+              onChangeText={handleCpfChange}
+              onBlur={handleCpfBlur}
               maxLength={14}
             />
+            {cpfInvalido && <Text style={styles.textoErro}>CPF inválido. Verifique os números.</Text>}
           </View>
 
           <View style={styles.grupoEntrada}>
@@ -96,28 +151,44 @@ export default function CadastroScreen() {
             <Text style={styles.label}>
               Senha <Text style={styles.asterisco}>*</Text>
             </Text>
-            <TextInput 
-              style={styles.entrada}
-              placeholder='Informe sua senha'
-              placeholderTextColor="#888"
-              secureTextEntry
-              value={senha}
-              onChangeText={setSenha}
-            />
+            <View style={styles.containerSenha}>
+              <TextInput 
+                style={styles.entradaSenha}
+                placeholder='Informe sua senha'
+                placeholderTextColor="#888"
+                secureTextEntry={!exibirSenha}
+                value={senha}
+                onChangeText={setSenha}
+              />
+              <TouchableOpacity 
+                style={styles.botaoOlho} 
+                onPress={() => setExibirSenha(!exibirSenha)}
+              >
+                <Text style={styles.iconeOlho}>{exibirSenha ? '🙈' : '👁️'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <View style={styles.grupoEntrada}>
             <Text style={styles.label}>
               Confirme sua senha <Text style={styles.asterisco}>*</Text>
             </Text>
-            <TextInput 
-              style={styles.entrada}
-              placeholder='Informe novamente a sua senha'
-              placeholderTextColor="#888"
-              secureTextEntry
-              value={confirmarSenha}
-              onChangeText={setConfirmarSenha}
-            />
+            <View style={styles.containerSenha}>
+              <TextInput 
+                style={styles.entradaSenha}
+                placeholder='Informe novamente a sua senha'
+                placeholderTextColor="#888"
+                secureTextEntry={!exibirConfirmarSenha}
+                value={confirmarSenha}
+                onChangeText={setConfirmarSenha}
+              />
+              <TouchableOpacity 
+                style={styles.botaoOlho} 
+                onPress={() => setExibirConfirmarSenha(!exibirConfirmarSenha)}
+              >
+                <Text style={styles.iconeOlho}>{exibirConfirmarSenha ? '🙈' : '👁️'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <View style={styles.checkboxContainer}>
@@ -132,7 +203,10 @@ export default function CadastroScreen() {
             </Text>
           </View>
 
-          <TouchableOpacity style={styles.botao}>
+          <TouchableOpacity 
+            style={[styles.botao, !formularioValido && styles.botaoDesabilitado]}
+            disabled={!formularioValido}
+          >
             <Text style={styles.textoBotao}>Realizar Cadastro</Text>
           </TouchableOpacity>
         </View>
@@ -191,6 +265,38 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     color: '#000000',
   },
+  entradaErro: {
+    borderColor: '#D32F2F',
+    borderWidth: 1.5,
+  },
+  textoErro: {
+    color: '#D32F2F',
+    fontSize: 11,
+    marginTop: 4,
+  },
+  containerSenha: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#333333',
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  entradaSenha: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: '#000000',
+  },
+  botaoOlho: {
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  iconeOlho: {
+    fontSize: 16,
+  },
   checkboxContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -230,6 +336,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
+  },
+  botaoDesabilitado: {
+    backgroundColor: '#A5D6A7',
+    opacity: 0.7,
   },
   textoBotao: {
     color: '#FFFFFF',
