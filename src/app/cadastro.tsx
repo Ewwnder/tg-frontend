@@ -1,8 +1,11 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CadastroScreen() {
+  const router = useRouter();
+
   const [cpf, setCpf] = useState('');
   const [cpfInvalido, setCpfInvalido] = useState(false);
   const [nome, setNome] = useState('');
@@ -13,6 +16,16 @@ export default function CadastroScreen() {
   const [exibirSenha, setExibirSenha] = useState(false);
   const [exibirConfirmarSenha, setExibirConfirmarSenha] = useState(false);
   const [aceitoTermos, setAceitoTermos] = useState(false);
+
+  const temTamanho = senha.length >= 8;
+  const temMaiuscula = /[A-Z]/.test(senha);
+  const temMinuscula = /[a-z]/.test(senha);
+  const temNumero = /[0-9]/.test(senha);
+  const temEspecial = /[!@#$%^&*(),.?":{}|<>]/.test(senha);
+
+  const senhaValida = temTamanho && temMaiuscula && temMinuscula && temNumero && temEspecial;
+
+  const emailValido = email.includes('@') && email.indexOf('@') > 0 && email.indexOf('@') < email.length - 1;
 
   const validarCPF = (strCPF: string) => {
     const cpfLimpo = strCPF.replace(/\D/g, '');
@@ -75,11 +88,15 @@ export default function CadastroScreen() {
     !cpfInvalido &&
     nome.trim().length > 0 &&
     telefone.length >= 14 &&
-    email.includes('@') &&
-    senha.length > 0 &&
+    emailValido &&
+    senhaValida &&
     confirmarSenha.length > 0 &&
     senha === confirmarSenha &&
     aceitoTermos;
+  
+  const handleCadastro = () => {
+    router.replace('/');
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -137,7 +154,7 @@ export default function CadastroScreen() {
               E-mail <Text style={styles.asterisco}>*</Text>
             </Text>
             <TextInput 
-              style={styles.entrada}
+              style={[styles.entrada, email.length > 0 && !emailValido && styles.entradaErro]}
               placeholder='Informe um email válido (example@gmail.com)'
               placeholderTextColor="#888"
               keyboardType='email-address'
@@ -145,13 +162,14 @@ export default function CadastroScreen() {
               value={email}
               onChangeText={setEmail}
             />
+            {email.length > 0 && !emailValido && (<Text style={styles.textoErro}>E-mail inválido. Deve conter o caractere @.</Text>)}
           </View>
 
           <View style={styles.grupoEntrada}>
             <Text style={styles.label}>
               Senha <Text style={styles.asterisco}>*</Text>
             </Text>
-            <View style={styles.containerSenha}>
+            <View style={[styles.containerSenha, senha.length > 0 && !senhaValida && styles.entradaErro]}>
               <TextInput 
                 style={styles.entradaSenha}
                 placeholder='Informe sua senha'
@@ -167,13 +185,22 @@ export default function CadastroScreen() {
                 <Text style={styles.iconeOlho}>{exibirSenha ? '🙈' : '👁️'}</Text>
               </TouchableOpacity>
             </View>
+            {senha.length > 0 && !senhaValida && (
+              <View style={styles.containerErrosSenha}>
+                {!temTamanho && <Text style={styles.textoErro}>• Mínimo de 8 caracteres</Text>}
+                {!temMaiuscula && <Text style={styles.textoErro}>• Mínimo de 1 letra maiúscula</Text>}
+                {!temMinuscula && <Text style={styles.textoErro}>• Mínimo de 1 letra minúscula</Text>}
+                {!temNumero && <Text style={styles.textoErro}>• Mínimo de 1 número</Text>}
+                {!temEspecial && <Text style={styles.textoErro}>• Mínimo de 1 caractere especial</Text>}
+              </View>
+            )}
           </View>
 
           <View style={styles.grupoEntrada}>
             <Text style={styles.label}>
               Confirme sua senha <Text style={styles.asterisco}>*</Text>
             </Text>
-            <View style={styles.containerSenha}>
+            <View style={[styles.containerSenha, confirmarSenha.length > 0 && senha !== confirmarSenha && styles.entradaErro]}>
               <TextInput 
                 style={styles.entradaSenha}
                 placeholder='Informe novamente a sua senha'
@@ -189,6 +216,9 @@ export default function CadastroScreen() {
                 <Text style={styles.iconeOlho}>{exibirConfirmarSenha ? '🙈' : '👁️'}</Text>
               </TouchableOpacity>
             </View>
+            {confirmarSenha.length > 0 && senha !== confirmarSenha && (
+              <Text style={styles.textoErro}>As senhas não coincidem.</Text>
+            )}
           </View>
 
           <View style={styles.checkboxContainer}>
@@ -206,6 +236,7 @@ export default function CadastroScreen() {
           <TouchableOpacity 
             style={[styles.botao, !formularioValido && styles.botaoDesabilitado]}
             disabled={!formularioValido}
+            onPress={handleCadastro}
           >
             <Text style={styles.textoBotao}>Realizar Cadastro</Text>
           </TouchableOpacity>
@@ -268,6 +299,9 @@ const styles = StyleSheet.create({
   entradaErro: {
     borderColor: '#D32F2F',
     borderWidth: 1.5,
+  },
+  containerErrosSenha: {
+    marginTop: 4,
   },
   textoErro: {
     color: '#D32F2F',
