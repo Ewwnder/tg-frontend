@@ -95,7 +95,7 @@ export default function CadastroScreen() {
     aceitoTermos;
   
   const handleCadastro = () => {
-    router.replace('/');
+    router.push('/verificacao');
   }
 
   return (
