@@ -1,7 +1,11 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function LoginScreen() {
+
+  const router = useRouter();
+
   const [cpf, setCpf] = useState('');
   const [senha, setSenha] = useState('');
 
@@ -25,7 +29,7 @@ export default function LoginScreen() {
   };
 
   const handleEsqueceuSenha = () => {
-    console.log("Navegar para Esqueceu a Senha");
+    router.push('/esqueceu-senha')
   };
 
   return (
