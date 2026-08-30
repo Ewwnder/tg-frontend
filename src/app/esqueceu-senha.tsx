@@ -47,7 +47,6 @@ export default function EsqueceuSenhaScreen() {
         const cpfComMascara = mascaraCPF(text);
         setCpf(cpfComMascara);
 
-        // Se o usuário digitou os 14 caracteres completos, valida na hora
         if (cpfComMascara.length === 14) {
             if (!validarCPF(cpfComMascara)) {
                 setCpfInvalido(true);
@@ -55,7 +54,6 @@ export default function EsqueceuSenhaScreen() {
                 setCpfInvalido(false);
             }
         } else {
-            // Se ele apagou e não tem 14 ainda, limpa o erro em tempo real
             setCpfInvalido(false);
         }
     };
@@ -63,7 +61,7 @@ export default function EsqueceuSenhaScreen() {
     const cpfValido = cpf.length === 14 && !cpfInvalido;
 
     const handleRedefinir = () => {
-        router.push('/');
+        router.push('/redefinir-senha');
     };
 
     return(
