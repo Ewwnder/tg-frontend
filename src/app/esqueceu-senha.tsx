@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Text, TextInput, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function EsqueceuSenhaScreen() {
@@ -63,14 +63,15 @@ export default function EsqueceuSenhaScreen() {
     };
 
     return(
-        <SafeAreaView>
-            <View>
-                <View>
-                    <Text>Esqueceu a senha?</Text>
+        <SafeAreaView style={styles.container}>
+            <View style={styles.content}>
+                <View style={styles.card}>
+                    <Text style={styles.titulo}>Esqueceu a senha?</Text>
 
-                    <View>
-                        <Text>CPF</Text>
+                    <View style={styles.grupoEntrada}>
+                        <Text style={styles.label}>CPF</Text>
                         <TextInput
+                            style={[styles.entrada, cpfInvalido && styles.entradaErro]}
                             placeholder="000.000.000-00"
                             placeholderTextColor="#888"
                             keyboardType="numeric"
@@ -79,15 +80,92 @@ export default function EsqueceuSenhaScreen() {
                             onChangeText={handleCpfChange}
                             onBlur={handleCpfBlur}
                         />
-                        {cpfInvalido && <Text>CPF Inválido. Verifique os números</Text>}
+                        {cpfInvalido && <Text style={styles.textoErro}>CPF Inválido. Verifique os números</Text>}
                     </View>
 
-                    <TouchableOpacity>
-                        <Text>Redefinir a senha</Text>
+                    <TouchableOpacity 
+                        style={[styles.botao, !cpfValido && styles.botaoDesabilitado]}
+                        disabled={!cpfValido}
+                        onPress={handleRedefinir}
+                    >
+                        <Text style={styles.textoBotao}>Redefinir a senha</Text>
                     </TouchableOpacity>
                 </View>
             </View>
-
         </SafeAreaView>
-    )
+    );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+  },
+  content: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 16,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#333333',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  titulo: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: 20,
+    color: '#000000',
+  },
+  grupoEntrada: {
+    marginBottom: 20,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#000000',
+    marginBottom: 6,
+  },
+  entrada: {
+    borderWidth: 1,
+    borderColor: '#333333',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    backgroundColor: '#FFFFFF',
+    color: '#000000',
+  },
+  entradaErro: {
+    borderColor: '#D32F2F',
+    borderWidth: 1.5,
+  },
+  textoErro: {
+    color: '#D32F2F',
+    fontSize: 11,
+    marginTop: 4,
+  },
+  botao: {
+    backgroundColor: '#008018',
+    borderRadius: 10,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  botaoDesabilitado: {
+    backgroundColor: '#A5D6A7',
+    opacity: 0.7,
+  },
+  textoBotao: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+});
