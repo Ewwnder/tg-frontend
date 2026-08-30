@@ -20,7 +20,7 @@ export default function HomeScreen() {
       <View style={styles.cadastro}>
         <Text style={styles.secoesTexto}>É novo por aqui?</Text>
 
-        <Pressable style={styles.cadastroBotao} onPress={() => router.push('/cadastro')}>
+        <Pressable style={styles.cadastroBotao} onPress={() => router.push('/verificacao')}>
           <Text style={styles.textoBotao}>Cadastrar-se no Avisa Aí</Text>
         </Pressable>
       </View>
