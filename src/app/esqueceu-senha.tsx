@@ -44,14 +44,18 @@ export default function EsqueceuSenhaScreen() {
     };
 
     const handleCpfChange = (text: string) => {
-        setCpf(mascaraCPF(text));
-        if (cpfInvalido) setCpfInvalido(false);
-    };
+        const cpfComMascara = mascaraCPF(text);
+        setCpf(cpfComMascara);
 
-    const handleCpfBlur = () => {
-        if (cpf.length > 0 && !validarCPF(cpf)) {
-            setCpfInvalido(true);
+        // Se o usuário digitou os 14 caracteres completos, valida na hora
+        if (cpfComMascara.length === 14) {
+            if (!validarCPF(cpfComMascara)) {
+                setCpfInvalido(true);
+            } else {
+                setCpfInvalido(false);
+            }
         } else {
+            // Se ele apagou e não tem 14 ainda, limpa o erro em tempo real
             setCpfInvalido(false);
         }
     };
@@ -78,7 +82,6 @@ export default function EsqueceuSenhaScreen() {
                             maxLength={14}
                             value={cpf}
                             onChangeText={handleCpfChange}
-                            onBlur={handleCpfBlur}
                         />
                         {cpfInvalido && <Text style={styles.textoErro}>CPF Inválido. Verifique os números</Text>}
                     </View>
