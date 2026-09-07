@@ -1,15 +1,20 @@
 import { useRouter } from "expo-router";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useState } from "react";
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function TelaGeralScreen(){
     const router = useRouter();
+    const [modalVisivel, setModalVisivel] = useState(false);
 
     return (
         <SafeAreaView style={styles.container}>
             <View style={styles.header}>
-                <TouchableOpacity style={styles.botaoLogout}>
-                    <Text style={styles.textoLogout}>⏻</Text>
+                <TouchableOpacity 
+                    style={styles.botaoLogout}
+                    onPress={() => setModalVisivel(true)}
+                >
+                    <Text style={styles.textoLogout}>X</Text>
                 </TouchableOpacity>
             </View>
 
@@ -36,6 +41,36 @@ export default function TelaGeralScreen(){
                     <Text style={styles.labelFooter}>Notificações</Text>
                 </TouchableOpacity>
             </View>
+
+            <Modal
+                transparent={true}
+                visible={modalVisivel}
+                animationType="fade"
+                onRequestClose={() => setModalVisivel(false)}
+            >
+                <View style={styles.overlay}>
+                    <View style={styles.modalCard}>
+                        <Text style={styles.tituloModal}>Deseja se desconectar do AvisaAi?</Text>
+
+                        <TouchableOpacity 
+                            style={styles.botaoSim} 
+                            onPress={() => {
+                                setModalVisivel(false);
+                                router.replace('/');
+                            }}
+                        >
+                            <Text style={styles.textoBotaoSim}>Sim, quero me desconectar</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity 
+                            style={styles.botaoNao} 
+                            onPress={() => setModalVisivel(false)}
+                        >
+                            <Text style={styles.textoBotaoNao}>Não, quero continuar</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     )
 }
@@ -104,5 +139,59 @@ const styles = StyleSheet.create({
         fontSize: 11,
         color: '#000000',
         marginTop: 2,
+    },
+    // Estilos do Modal
+    overlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    modalCard: {
+        width: '100%',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 12,
+        padding: 24,
+        alignItems: 'center',
+        elevation: 6,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 4,
+    },
+    tituloModal: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        textAlign: 'center',
+        marginBottom: 24,
+        color: '#000000',
+    },
+    botaoSim: {
+        width: '100%',
+        backgroundColor: '#C62828',
+        paddingVertical: 14,
+        borderRadius: 8,
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    textoBotaoSim: {
+        color: '#FFFFFF',
+        fontWeight: 'bold',
+        fontSize: 15,
+    },
+    botaoNao: {
+        width: '100%',
+        backgroundColor: '#E0E0E0',
+        paddingVertical: 14,
+        borderRadius: 8,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#BDBDBD',
+    },
+    textoBotaoNao: {
+        color: '#333333',
+        fontWeight: 'bold',
+        fontSize: 15,
     },
 });
