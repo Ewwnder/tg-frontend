@@ -25,7 +25,7 @@ export default function LoginScreen() {
   const valido = cpf.length === 14 && senha.trim().length > 0;
 
   const handleAcessar = () => {
-    console.log("Dados: ", { cpf, senha });
+    router.push('/tela-geral')
   };
 
   const handleEsqueceuSenha = () => {
