@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function RegistrarOcorrenciaScreen() {
@@ -9,6 +10,27 @@ export default function RegistrarOcorrenciaScreen() {
     const [latitude, setLatitude] = useState('-23.290938');
     const [longitude, setLongitude] = useState('-47.298299');
     const [logradouro, setLogradouro] = useState('Avenida Tiradentes');
+    const [imagemUri, setImagemUri] = useState<string | null>(null);
+
+    const tirarFoto = async () => {
+        const permissaoCamera = await ImagePicker.requestCameraPermissionsAsync();
+        
+        if (!permissaoCamera.granted) {
+            alert('Precisamos de permissão para acessar a câmera!');
+            return;
+        }
+
+        const resultado = await ImagePicker.launchCameraAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [4, 3],
+            quality: 0.8,
+        });
+
+        if (!resultado.canceled) {
+            setImagemUri(resultado.assets[0].uri);
+        }
+    };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -52,9 +74,15 @@ export default function RegistrarOcorrenciaScreen() {
                 />
 
                 <Text style={styles.label}>Foto:</Text>
-                <TouchableOpacity style={styles.boxFoto}>
-                    <Text style={styles.iconeSeta}>⬆️</Text>
-                    <Text style={styles.textoFoto}>Enviar uma foto</Text>
+                <TouchableOpacity style={styles.boxFoto} onPress={tirarFoto}>
+                    {imagemUri ? (
+                        <Image source={{ uri: imagemUri }} style={styles.imagemPreview} />
+                    ) : (
+                        <>
+                            <Text style={styles.iconeSeta}>⬆️</Text>
+                            <Text style={styles.textoFoto}>Tirar foto ou enviar</Text>
+                        </>
+                    )}
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.botaoEnviar} onPress={() => router.back()}>
@@ -124,11 +152,12 @@ const styles = StyleSheet.create({
         borderColor: '#777777',
         borderStyle: 'dashed',
         borderRadius: 8,
-        height: 120,
+        height: 150,
         justifyContent: 'center',
         alignItems: 'center',
         backgroundColor: '#FFFFFF',
         marginBottom: 20,
+        overflow: 'hidden',
     },
     iconeSeta: {
         fontSize: 28,
@@ -137,6 +166,11 @@ const styles = StyleSheet.create({
     textoFoto: {
         fontWeight: 'bold',
         color: '#333333',
+    },
+    imagemPreview: {
+        width: '100%',
+        height: '100%',
+        resizeMode: 'cover',
     },
     botaoEnviar: {
         backgroundColor: '#008018',
