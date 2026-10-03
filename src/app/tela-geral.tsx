@@ -140,7 +140,6 @@ const styles = StyleSheet.create({
         color: '#000000',
         marginTop: 2,
     },
-    // Estilos do Modal
     overlay: {
         flex: 1,
         backgroundColor: 'rgba(0, 0, 0, 0.6)',
