@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { TouchableOpacity, View, Text, ScrollView, TextInput } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function RegistrarOcorrenciaScreen() {
@@ -11,39 +11,142 @@ export default function RegistrarOcorrenciaScreen() {
     const [logradouro, setLogradouro] = useState('Avenida Tiradentes');
 
     return (
-        <SafeAreaView>
-            <View>
-                <TouchableOpacity>
-                    <Text>⏻</Text>
+        <SafeAreaView style={styles.container}>
+            <View style={styles.header}>
+                <TouchableOpacity onPress={() => router.back()} style={styles.botaoVoltar}>
+                    <Text style={styles.textoVoltar}>⏻</Text>
                 </TouchableOpacity>
-                <Text>Avisa Aí</Text>
+                <Text style={styles.tituloHeader}>Avisa Aí</Text>
             </View>
 
-            <ScrollView>
-                <Text>➕ Registrar Ocorrência</Text>
+            <ScrollView contentContainerStyle={styles.scroll}>
+                <Text style={styles.tituloSecao}>➕ Registrar Ocorrência</Text>
 
-                <Text>Categoria:</Text>
-                <TextInput placeholder="Selecione a categoria" value={categoria} onChangeText={setCategoria} />
+                <Text style={styles.label}>Categoria:</Text>
+                <TextInput 
+                    style={styles.input} 
+                    placeholder="Selecione a categoria" 
+                    value={categoria} 
+                    onChangeText={setCategoria} 
+                />
 
-                <Text>Latitude:</Text>
-                <TextInput value={latitude} onChangeText={setLatitude} />
+                <Text style={styles.label}>Latitude:</Text>
+                <TextInput 
+                    style={styles.input} 
+                    value={latitude} 
+                    onChangeText={setLatitude} 
+                />
 
-                <Text>Longitude:</Text>
-                <TextInput value={longitude} onChangeText={setLongitude} />
+                <Text style={styles.label}>Longitude:</Text>
+                <TextInput 
+                    style={styles.input} 
+                    value={longitude} 
+                    onChangeText={setLongitude} 
+                />
 
-                <Text>Logradouro:</Text>
-                <TextInput value={logradouro} onChangeText={setLogradouro} />
+                <Text style={styles.label}>Logradouro:</Text>
+                <TextInput 
+                    style={styles.input} 
+                    value={logradouro} 
+                    onChangeText={setLogradouro} 
+                />
 
-                <Text>Foto:</Text>
-                <TouchableOpacity>
-                    <Text>⬆️</Text>
-                    <Text>Enviar uma foto</Text>
+                <Text style={styles.label}>Foto:</Text>
+                <TouchableOpacity style={styles.boxFoto}>
+                    <Text style={styles.iconeSeta}>⬆️</Text>
+                    <Text style={styles.textoFoto}>Enviar uma foto</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity onPress={() => router.back()}>
-                    <Text>Enviar Ocorrência</Text>
+                <TouchableOpacity style={styles.botaoEnviar} onPress={() => router.back()}>
+                    <Text style={styles.textoEnviar}>Enviar Ocorrência</Text>
                 </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>
     );
 }
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#F5F5F5',
+    },
+    header: {
+        height: 60,
+        backgroundColor: '#C62828',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 16,
+    },
+    botaoVoltar: {
+        position: 'absolute',
+        left: 16,
+    },
+    textoVoltar: {
+        fontSize: 22,
+        color: '#FFFFFF',
+    },
+    tituloHeader: {
+        fontSize: 24,
+        fontWeight: 'bold',
+        color: '#FFFFFF',
+        fontStyle: 'italic',
+    },
+    scroll: {
+        padding: 16,
+        paddingBottom: 30,
+    },
+    tituloSecao: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        marginBottom: 16,
+        color: '#000000',
+    },
+    label: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: '#000000',
+        marginBottom: 6,
+    },
+    input: {
+        borderWidth: 1,
+        borderColor: '#777777',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        backgroundColor: '#FFFFFF',
+        marginBottom: 14,
+        fontSize: 14,
+        color: '#000000',
+    },
+    boxFoto: {
+        borderWidth: 1,
+        borderColor: '#777777',
+        borderStyle: 'dashed',
+        borderRadius: 8,
+        height: 120,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+        marginBottom: 20,
+    },
+    iconeSeta: {
+        fontSize: 28,
+        marginBottom: 4,
+    },
+    textoFoto: {
+        fontWeight: 'bold',
+        color: '#333333',
+    },
+    botaoEnviar: {
+        backgroundColor: '#008018',
+        borderRadius: 8,
+        paddingVertical: 14,
+        alignItems: 'center',
+    },
+    textoEnviar: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: 'bold',
+    },
+});

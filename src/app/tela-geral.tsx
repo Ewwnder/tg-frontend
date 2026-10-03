@@ -20,7 +20,7 @@ export default function TelaGeralScreen(){
 
             <View style={styles.conteudoMapa}>
                 <Text style={styles.textoMapa}>[MAPA]</Text>
-                <TouchableOpacity style={styles.botaoRegistrar}>
+                <TouchableOpacity style={styles.botaoRegistrar} onPress={()=> router.push('/registrar-ocorrencia')}>
                     <Text style={styles.textoBotaoRegistrar}>+ Registrar Ocorrência</Text>
                 </TouchableOpacity>
             </View>
