@@ -26,7 +26,7 @@ export default function TelaGeralScreen(){
             </View>
 
             <View style={styles.footer}>
-                <TouchableOpacity style={styles.itemFooter}>
+                <TouchableOpacity style={styles.itemFooter} onPress={() => router.push('/perfil')}>
                     <Text style={styles.iconeFooter}>👤</Text>
                     <Text style={styles.labelFooter}>Meu perfil</Text>
                 </TouchableOpacity>
