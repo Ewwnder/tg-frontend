@@ -20,7 +20,7 @@ export default function TelaGeralScreen(){
 
             <View style={styles.conteudoMapa}>
                 <Text style={styles.textoMapa}>[MAPA]</Text>
-                <TouchableOpacity style={styles.botaoRegistrar}>
+                <TouchableOpacity style={styles.botaoRegistrar} onPress={()=> router.push('/registrar-ocorrencia')}>
                     <Text style={styles.textoBotaoRegistrar}>+ Registrar Ocorrência</Text>
                 </TouchableOpacity>
             </View>
@@ -140,7 +140,6 @@ const styles = StyleSheet.create({
         color: '#000000',
         marginTop: 2,
     },
-    // Estilos do Modal
     overlay: {
         flex: 1,
         backgroundColor: 'rgba(0, 0, 0, 0.6)',
