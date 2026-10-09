@@ -39,7 +39,7 @@ export default function TelaPerfilScreen() {
 
                 <TouchableOpacity 
                     style={styles.botaoEditar} 
-                    onPress={() => alert('Tela em breve!')}
+                    onPress={() => router.push('/modificacao-dados')}
                 >
                     <Text style={styles.textoBotaoEditar}>Alterar Dados</Text>
                 </TouchableOpacity>
