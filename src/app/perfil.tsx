@@ -64,7 +64,7 @@ export default function TelaPerfilScreen() {
 
                 <TouchableOpacity 
                     style={styles.itemFooter}
-                    onPress={() => alert('Tela em breve!')}
+                    onPress={() => router.push('/notificacoes' as any)}
                 >
                     <Text style={styles.iconeFooter}>🔔</Text>
                     <Text style={styles.labelFooter}>Notificações</Text>
