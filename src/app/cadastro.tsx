@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { cadastrarUsuario } from '../services/usuarioService'
 
 export default function CadastroScreen() {
   const router = useRouter();
@@ -94,9 +95,22 @@ export default function CadastroScreen() {
     senha === confirmarSenha &&
     aceitoTermos;
   
-  const handleCadastro = () => {
-    router.push('/verificacao');
-  }
+  const handleCadastro = async () => {
+    try {
+      const mensagem = await cadastrarUsuario({
+        cpf,
+        nome,
+        telefone,
+        email,
+        senha,
+      });
+
+      alert(mensagem);
+      router.push('/verificacao' as any);
+    } catch (error: any) {
+      alert(error.message || 'Erro ao conectar com o servidor');
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -187,11 +201,11 @@ export default function CadastroScreen() {
             </View>
             {senha.length > 0 && !senhaValida && (
               <View style={styles.containerErrosSenha}>
-                {!temTamanho && <Text style={styles.textoErro}>• Mínimo de 8 caracteres</Text>}
-                {!temMaiuscula && <Text style={styles.textoErro}>• Mínimo de 1 letra maiúscula</Text>}
-                {!temMinuscula && <Text style={styles.textoErro}>• Mínimo de 1 letra minúscula</Text>}
-                {!temNumero && <Text style={styles.textoErro}>• Mínimo de 1 número</Text>}
-                {!temEspecial && <Text style={styles.textoErro}>• Mínimo de 1 caractere especial</Text>}
+                {!temTamanho && <Text style={styles.textoErro}>Mínimo de 8 caracteres</Text>}
+                {!temMaiuscula && <Text style={styles.textoErro}>Mínimo de 1 letra maiúscula</Text>}
+                {!temMinuscula && <Text style={styles.textoErro}>Mínimo de 1 letra minúscula</Text>}
+                {!temNumero && <Text style={styles.textoErro}>Mínimo de 1 número</Text>}
+                {!temEspecial && <Text style={styles.textoErro}>Mínimo de 1 caractere especial</Text>}
               </View>
             )}
           </View>
