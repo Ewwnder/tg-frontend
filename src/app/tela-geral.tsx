@@ -31,7 +31,7 @@ export default function TelaGeralScreen(){
                     <Text style={styles.labelFooter}>Meu perfil</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.itemFooter}>
+                <TouchableOpacity style={styles.itemFooter} onPress={() => router.push('/listar-ocorrencias-cidadao')}>
                     <Text style={styles.iconeFooter}>📋</Text>
                     <Text style={styles.labelFooter}>Ocorrências</Text>
                 </TouchableOpacity>
