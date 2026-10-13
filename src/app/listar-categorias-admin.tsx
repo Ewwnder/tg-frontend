@@ -19,7 +19,7 @@ export default function CategoriasScreen() {
 
         <TouchableOpacity 
           style={styles.botaoNovaCategoria}
-          onPress={() => router.push('/cadastrar-categoria' as any)}
+          onPress={() => router.push('/cadastrar-categoria-admin' as any)}
         >
           <Text style={styles.textoBotaoNovo}>+ Nova categoria</Text>
         </TouchableOpacity>
