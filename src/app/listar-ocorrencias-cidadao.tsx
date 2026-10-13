@@ -59,7 +59,7 @@ export default function ListarOcorrenciasScreen() {
 
                 <TouchableOpacity 
                     style={styles.itemFooter}
-                    onPress={() => alert('Tela de notificações em breve!')}
+                    onPress={() => router.push('/notificacoes')}
                 >
                     <Text style={styles.iconeFooter}>🔔</Text>
                     <Text style={styles.labelFooter}>Notificações</Text>

@@ -29,7 +29,7 @@ export default function CategoriasScreen() {
             <Text style={styles.textoInfo}>
               <Text style={styles.negrito}>Código da Categoria:</Text> 1
             </Text>
-            <TouchableOpacity onPress={() => router.push('/editar-categoria' as any)}>
+            <TouchableOpacity onPress={() => router.push('/editar-categoria-admin' as any)}>
               <Text style={styles.botaoEditarCard}>✏️ Editar</Text>
             </TouchableOpacity>
           </View>
