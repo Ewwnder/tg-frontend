@@ -1,13 +1,31 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { atualizarCategoria } from "../services/categoriaService";
 
 export default function EditarCategoriaScreen() {
   const router = useRouter();
-  const [codigo, setCodigo] = useState('1');
-  const [nome, setNome] = useState('Buraco');
-  const [descricao, setDescricao] = useState('Categoria usada para buracos em ruas, calçadas, locais públicos');
+  const params = useLocalSearchParams();
+  
+  const id = (params.id as string) || '1';
+  const [nome, setNome] = useState((params.nome as string) || 'Buraco');
+  const [descricao, setDescricao] = useState((params.descricao as string) || 'Categoria usada para buracos em ruas, calçadas, locais públicos');
+
+  const handleEditar = async () => {
+    if (!nome.trim() || !descricao.trim()) {
+      alert('Preencha todos os campos.');
+      return;
+    }
+
+    try {
+      await atualizarCategoria(id, { nome, descricao });
+      alert('Categoria atualizada com sucesso!');
+      router.back();
+    } catch (error: any) {
+      alert(error.message || 'Erro ao atualizar categoria.');
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -19,23 +37,14 @@ export default function EditarCategoriaScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.tituloSecao}>✏️ Editar categoria</Text>
+        <Text style={styles.tituloSecao}>Editar categoria</Text>
 
         <View style={styles.formCard}>
-          <Text style={styles.label}>Código:</Text>
-          <TextInput 
-            style={styles.input} 
-            value={codigo} 
-            onChangeText={setCodigo} 
-            keyboardType="numeric" 
-          />
+          <Text style={styles.label}>Código/ID:</Text>
+          <TextInput style={[styles.input, styles.inputDesativado]} value={id} editable={false} />
 
           <Text style={styles.label}>Nome:</Text>
-          <TextInput 
-            style={styles.input} 
-            value={nome} 
-            onChangeText={setNome} 
-          />
+          <TextInput style={styles.input} value={nome} onChangeText={setNome} />
 
           <Text style={styles.label}>Descrição:</Text>
           <TextInput 
@@ -46,30 +55,17 @@ export default function EditarCategoriaScreen() {
             numberOfLines={4} 
           />
 
-          <Text style={styles.label}>Data Cadastro:</Text>
-          <TextInput 
-            style={[styles.input, styles.inputDesativado]} 
-            value="23/05/2025" 
-            editable={false} 
-          />
-
           <Text style={styles.label}>Status:</Text>
           <View style={styles.selectBox}>
             <Text style={styles.textoSelect}>ATIVO ▾</Text>
           </View>
         </View>
 
-        <TouchableOpacity 
-          style={styles.botaoSalvar} 
-          onPress={() => { alert('Categoria editada!'); router.back() as any; }}
-        >
+        <TouchableOpacity style={styles.botaoSalvar} onPress={handleEditar}>
           <Text style={styles.textoBotaoSalvar}>Editar Categoria</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={styles.botaoVoltarTela} 
-          onPress={() => router.back() as any}
-        >
+        <TouchableOpacity style={styles.botaoVoltarTela} onPress={() => router.back() as any}>
           <Text style={styles.textoBotaoVoltar}>Voltar para a tela anterior</Text>
         </TouchableOpacity>
       </ScrollView>

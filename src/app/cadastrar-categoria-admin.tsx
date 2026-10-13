@@ -2,11 +2,27 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { cadastrarCategoria } from "../services/categoriaService";
 
 export default function CadastrarCategoriaScreen() {
   const router = useRouter();
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
+
+  const handleCadastrar = async () => {
+    if (!nome.trim() || !descricao.trim()) {
+      alert('Preencha todos os campos obrigatórios.');
+      return;
+    }
+
+    try {
+      await cadastrarCategoria({ nome, descricao });
+      alert('Categoria cadastrada com sucesso!');
+      router.back();
+    } catch (error: any) {
+      alert(error.message || 'Erro ao cadastrar categoria.');
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -47,17 +63,11 @@ export default function CadastrarCategoriaScreen() {
           </View>
         </View>
 
-        <TouchableOpacity 
-          style={styles.botaoSalvar} 
-          onPress={() => { alert('Categoria cadastrada!'); router.back() as any; }}
-        >
+        <TouchableOpacity style={styles.botaoSalvar} onPress={handleCadastrar}>
           <Text style={styles.textoBotaoSalvar}>Cadastrar Categoria</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={styles.botaoVoltarTela} 
-          onPress={() => router.back() as any}
-        >
+        <TouchableOpacity style={styles.botaoVoltarTela} onPress={() => router.back() as any}>
           <Text style={styles.textoBotaoVoltar}>Voltar para a tela anterior</Text>
         </TouchableOpacity>
       </ScrollView>
