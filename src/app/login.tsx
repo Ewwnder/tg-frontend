@@ -7,18 +7,85 @@ import { realizarLogin } from "../services/authService";
 export default function LoginScreen() {
   const router = useRouter();
   const [loginInput, setLoginInput] = useState('');
+  const [cpfInvalido, setCpfInvalido] = useState(false);
   const [senha, setSenha] = useState('');
   const [exibirSenha, setExibirSenha] = useState(false);
 
-  const handleLogin = async () => {
-    if (!loginInput.trim() || !senha.trim()) {
-      alert('Preencha o e-mail/CPF e a senha.');
-      return;
+  const temTamanho = senha.length >= 8;
+  const temMaiuscula = /[A-Z]/.test(senha);
+  const temMinuscula = /[a-z]/.test(senha);
+  const temNumero = /[0-9]/.test(senha);
+  const temEspecial = /[!@#$%^&*(),.?":{}|<>]/.test(senha);
+  const senhaValida = temTamanho && temMaiuscula && temMinuscula && temNumero && temEspecial;
+
+  const validarCPF = (strCPF: string) => {
+    const cpfLimpo = strCPF.replace(/\D/g, '');
+    
+    if (cpfLimpo.length !== 11 || /^(\d)\1{10}$/.test(cpfLimpo)) return false;
+
+    let soma = 0;
+    let resto;
+
+    for (let i = 1; i <= 9; i++) {
+      soma += parseInt(cpfLimpo.substring(i - 1, i)) * (11 - i);
+    }
+    resto = (soma * 10) % 11;
+    if (resto === 10 || resto === 11) resto = 0;
+    if (resto !== parseInt(cpfLimpo.substring(9, 10))) return false;
+
+    soma = 0;
+    for (let i = 1; i <= 10; i++) {
+      soma += parseInt(cpfLimpo.substring(i - 1, i)) * (12 - i);
+    }
+    resto = (soma * 10) % 11;
+    if (resto === 10 || resto === 11) resto = 0;
+    if (resto !== parseInt(cpfLimpo.substring(10, 11))) return false;
+
+    return true;
+  };
+
+  const mascaraCpfOuEmail = (value: string) => {
+    if (value.includes('@')) {
+      return value;
     }
 
+    const apenasNumeros = value.replace(/\D/g, '');
+    return apenasNumeros
+      .replace(/(\d{3})(\d)/, '$1.$2')
+      .replace(/(\d{3})(\d)/, '$1.$2')
+      .replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+      .substring(0, 14);
+  };
+
+  const handleLoginInput = (text: string) => {
+    const formatado = mascaraCpfOuEmail(text);
+    setLoginInput(formatado);
+    if (cpfInvalido) setCpfInvalido(false);
+  };
+
+  const handleLoginBlur = () => {
+    if (loginInput.length > 0 && !loginInput.includes('@')) {
+      if (loginInput.length === 14 && !validarCPF(loginInput)) {
+        setCpfInvalido(true);
+      } else {
+        setCpfInvalido(false);
+      }
+    } else {
+      setCpfInvalido(false);
+    }
+  };
+
+  const formularioValido = 
+    loginInput.trim().length > 0 &&
+    !cpfInvalido &&
+    senhaValida;
+
+  const handleLogin = async () => {
     try {
+      const loginEnviado = loginInput.includes('@') ? loginInput.trim() : loginInput.replace(/\D/g, '');
+
       await realizarLogin({
-        login: loginInput.trim(),
+        login: loginEnviado,
         senha,
       });
 
@@ -40,20 +107,23 @@ export default function LoginScreen() {
               E-mail ou CPF <Text style={styles.asterisco}>*</Text>
             </Text>
             <TextInput 
-              style={styles.entrada}
+              style={[styles.entrada, cpfInvalido && styles.entradaErro]}
               placeholder='Informe seu e-mail ou CPF'
               placeholderTextColor="#888"
               autoCapitalize="none"
               value={loginInput}
-              onChangeText={setLoginInput}
+              onChangeText={handleLoginInput}
+              onBlur={handleLoginBlur}
+              maxLength={50}
             />
+            {cpfInvalido && <Text style={styles.textoErro}>CPF inválido. Verifique os números.</Text>}
           </View>
 
           <View style={styles.grupoEntrada}>
             <Text style={styles.label}>
               Senha <Text style={styles.asterisco}>*</Text>
             </Text>
-            <View style={styles.containerSenha}>
+            <View style={[styles.containerSenha, senha.length > 0 && !senhaValida && styles.entradaErro]}>
               <TextInput 
                 style={styles.entradaSenha}
                 placeholder='Informe sua senha'
@@ -69,9 +139,22 @@ export default function LoginScreen() {
                 <Text style={styles.iconeOlho}>{exibirSenha ? '🙈' : '👁️'}</Text>
               </TouchableOpacity>
             </View>
+            {senha.length > 0 && !senhaValida && (
+              <View style={styles.containerErrosSenha}>
+                {!temTamanho && <Text style={styles.textoErro}>Mínimo de 8 caracteres</Text>}
+                {!temMaiuscula && <Text style={styles.textoErro}>Mínimo de 1 letra maiúscula</Text>}
+                {!temMinuscula && <Text style={styles.textoErro}>Mínimo de 1 letra minúscula</Text>}
+                {!temNumero && <Text style={styles.textoErro}>Mínimo de 1 número</Text>}
+                {!temEspecial && <Text style={styles.textoErro}>Mínimo de 1 caractere especial</Text>}
+              </View>
+            )}
           </View>
 
-          <TouchableOpacity style={styles.botao} onPress={handleLogin}>
+          <TouchableOpacity 
+            style={[styles.botao, !formularioValido && styles.botaoDesabilitado]}
+            disabled={!formularioValido}
+            onPress={handleLogin}
+          >
             <Text style={styles.textoBotao}>Entrar</Text>
           </TouchableOpacity>
 
@@ -138,6 +221,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#000000',
   },
+  entradaErro: {
+    borderColor: '#C62828',
+  },
+  textoErro: {
+    fontSize: 12,
+    color: '#C62828',
+    marginTop: 4,
+  },
+  containerErrosSenha: {
+    marginTop: 4,
+  },
   containerSenha: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -165,6 +259,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 10,
+  },
+  botaoDesabilitado: {
+    backgroundColor: '#DDDDDD',
   },
   textoBotao: {
     color: '#FFFFFF',
