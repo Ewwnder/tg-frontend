@@ -1,0 +1,58 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { API_URL } from './api';
+
+export interface OcorrenciaCriarRequest {
+    categoriaId: string;
+    categoriaNome: string;
+    descricao: string;
+    latitude: number;
+    longitude: number;
+    logradouro: string;
+    bairro: string;
+    cidade: string;
+    estado: string;
+    fotoUri?: string;
+}
+
+export async function cadastrarOcorrencia(dados: OcorrenciaCriarRequest): Promise<string> {
+    const token = await AsyncStorage.getItem('@avisa_ai_token');
+
+    const formData = new FormData();
+
+    formData.append('categoriaId', dados.categoriaId);
+    formData.append('categoriaNome', dados.categoriaNome);
+    formData.append('descricao', dados.descricao);
+    formData.append('latitude', dados.latitude.toString());
+    formData.append('longitude', dados.longitude.toString());
+    formData.append('logradouro', dados.logradouro);
+    formData.append('bairro', dados.bairro);
+    formData.append('cidade', dados.cidade);
+    formData.append('estado', dados.estado);
+
+    if (dados.fotoUri) {
+        const filename = dados.fotoUri.split('/').pop() || 'foto_ocorrencia.jpg';
+        const match = /\.(\w+)$/.exec(filename);
+        const type = match ? `image/${match[1]}` : `image/jpeg`;
+
+        formData.append('foto', {
+            uri: dados.fotoUri,
+            name: filename,
+            type,
+        } as any);
+    }
+
+    const response = await fetch(`${API_URL}/ocorrencias`, {
+        method: 'POST',
+        headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: formData,
+    });
+
+    if (!response.ok) {
+        const erroTexto = await response.text();
+        throw new Error(erroTexto || 'Erro ao registrar a ocorrência.');
+    }
+
+    return await response.text();
+}
