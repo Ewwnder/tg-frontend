@@ -30,3 +30,20 @@ export async function cadastrarUsuario(dados: {
 
     return await response.text();
 }
+
+export async function verificarCodigoEmail(email: string, codigo: string): Promise<string> {
+    const response = await fetch(`${API_URL}/usuario/verificar-email`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, codigo }),
+    });
+
+    if (!response.ok) {
+        const erroTexto = await response.text();
+        throw new Error(erroTexto || 'Código inválido ou expirado.');
+    }
+
+    return await response.text();
+}
