@@ -105,8 +105,11 @@ export default function CadastroScreen() {
         senha,
       });
 
-      alert(mensagem);
-      router.push('/verificacao' as any);
+      alert(mensagem || 'Cadastro realizado com sucesso! Verifique seu e-mail.');
+      router.push({
+        pathname: '/verificacao' as any,
+        params: { email }
+      });
     } catch (error: any) {
       alert(error.message || 'Erro ao conectar com o servidor');
     }
