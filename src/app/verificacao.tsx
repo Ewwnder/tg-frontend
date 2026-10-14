@@ -1,44 +1,67 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { verificarCodigoEmail } from "../services/usuarioService";
 
 export default function VerificacaoEmailScreen() {
-    const router = useRouter();
-    const [codigo, setCodigo] = useState('')
+  const router = useRouter();
+  const params = useLocalSearchParams();
+  
+  const email = (params.email as string) || '';
+  const [codigo, setCodigo] = useState('');
+  const [carregando, setCarregando] = useState(false);
 
-    const codigoValido = codigo.length === 6;
+  const codigoValido = codigo.length === 6;
 
-    const handleVerifica = () => {
-        router.replace('/');
-    };
+  const handleVerifica = async () => {
+    if (!codigoValido) return;
 
-    return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.card}>
-                <Text style={styles.titulo}>Verificação de E-mail</Text>
-                <Text style={styles.subtitulo}>
-                    Digite o código de 6 dígitos enviado para o seu e-mail cadastrado.
-                </Text>
+    setCarregando(true);
+    try {
+      const mensagem = await verificarCodigoEmail(email, codigo);
+      alert(mensagem || 'E-mail verificado com sucesso!');
+      
+      router.replace('/login' as any);
+    } catch (error: any) {
+      alert(error.message || 'Erro ao verificar o código. Tente novamente.');
+    } finally {
+      setCarregando(false);
+    }
+  };
 
-                <View style={styles.grupoEntrada}>
-                    <TextInput
-                    style={styles.entrada}
-                    placeholder="000000"
-                    placeholderTextColor="#888"
-                    keyboardType="numeric"
-                    maxLength={6}
-                    value={codigo}
-                    onChangeText={setCodigo}
-                    ></TextInput>
-                </View>
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.card}>
+        <Text style={styles.titulo}>Verificação de E-mail</Text>
+        <Text style={styles.subtitulo}>
+          Digite o código de 6 dígitos enviado para {email ? <Text style={styles.negrito}>{email}</Text> : 'o seu e-mail cadastrado'}.
+        </Text>
 
-                <TouchableOpacity style={[styles.botao, !codigoValido && styles.botaoDesabilitado]} disabled={!codigoValido} onPress={handleVerifica}>
-                    <Text style={styles.textoBotao}>Verificar e Continuar</Text>
-                </TouchableOpacity>
-            </View>
-        </SafeAreaView>
-    )
+        <View style={styles.grupoEntrada}>
+          <TextInput
+            style={styles.entrada}
+            placeholder="000000"
+            placeholderTextColor="#888"
+            keyboardType="numeric"
+            maxLength={6}
+            value={codigo}
+            onChangeText={setCodigo}
+          />
+        </View>
+
+        <TouchableOpacity 
+          style={[styles.botao, (!codigoValido || carregando) && styles.botaoDesabilitado]} 
+          disabled={!codigoValido || carregando} 
+          onPress={handleVerifica}
+        >
+          <Text style={styles.textoBotao}>
+            {carregando ? 'Verificando...' : 'Verificar e Continuar'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -72,6 +95,10 @@ const styles = StyleSheet.create({
     color: '#666666',
     textAlign: 'center',
     marginBottom: 20,
+  },
+  negrito: {
+    fontWeight: 'bold',
+    color: '#000000',
   },
   grupoEntrada: {
     marginBottom: 16,
