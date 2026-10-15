@@ -1,14 +1,19 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { listarCategorias } from "../services/categoriaService";
 import { cadastrarOcorrencia } from "../services/ocorrenciaService";
 
 export default function RegistrarOcorrenciaScreen() {
     const router = useRouter();
-    const [categoriaId] = useState('67a1234567890abcdef12345');
-    const [categoriaNome, setCategoriaNome] = useState('');
+    
+    const [categorias, setCategorias] = useState<any[]>([]);
+    const [categoriaSelecionadaId, setCategoriaSelecionadaId] = useState('');
+    const [categoriaSelecionadaNome, setCategoriaSelecionadaNome] = useState('');
+    const [mostrarListaCategorias, setMostrarListaCategorias] = useState(false);
+
     const [latitude, setLatitude] = useState('-23.290938');
     const [longitude, setLongitude] = useState('-47.298299');
     const [logradouro, setLogradouro] = useState('Avenida Tiradentes');
@@ -18,6 +23,20 @@ export default function RegistrarOcorrenciaScreen() {
     const [descricao, setDescricao] = useState('');
     const [imagemUri, setImagemUri] = useState<string | null>(null);
     const [carregando, setCarregando] = useState(false);
+
+    useEffect(() => {
+        carregarCategorias();
+    }, []);
+
+    const carregarCategorias = async () => {
+        try {
+            const dados = await listarCategorias();
+            const ativas = dados.filter((cat: any) => cat.status !== false);
+            setCategorias(ativas);
+        } catch (error: any) {
+            console.log('Erro ao carregar categorias:', error.message);
+        }
+    };
 
     const tirarFoto = async () => {
         const permissaoCamera = await ImagePicker.requestCameraPermissionsAsync();
@@ -40,16 +59,16 @@ export default function RegistrarOcorrenciaScreen() {
     };
 
     const handleEnviar = async () => {
-        if (!categoriaNome || !descricao) {
-            alert('Preencha a categoria e a descrição.');
+        if (!categoriaSelecionadaId || !descricao) {
+            alert('Selecione uma categoria e preencha a descrição.');
             return;
         }
 
         setCarregando(true);
         try {
             await cadastrarOcorrencia({
-                categoriaId,
-                categoriaNome,
+                categoriaId: categoriaSelecionadaId,
+                categoriaNome: categoriaSelecionadaNome,
                 descricao,
                 latitude: parseFloat(latitude),
                 longitude: parseFloat(longitude),
@@ -79,16 +98,41 @@ export default function RegistrarOcorrenciaScreen() {
             </View>
 
             <ScrollView contentContainerStyle={styles.scroll}>
-                <Text style={styles.tituloSecao}>Registrar Ocorrência</Text>
+                <Text style={styles.tituloSecao}>➕ Registrar Ocorrência</Text>
 
-                <Text style={styles.label}>Categoria (Nome):</Text>
-                <TextInput 
-                    style={styles.input} 
-                    placeholder="Ex: Buraco, Iluminação" 
-                    placeholderTextColor="#777"
-                    value={categoriaNome} 
-                    onChangeText={setCategoriaNome} 
-                />
+                <Text style={styles.label}>Categoria:</Text>
+                
+                <TouchableOpacity 
+                    style={styles.inputSeletor} 
+                    onPress={() => setMostrarListaCategorias(!mostrarListaCategorias)}
+                >
+                    <Text style={{ color: categoriaSelecionadaNome ? '#000000' : '#777777', fontSize: 14 }}>
+                        {categoriaSelecionadaNome || 'Selecione a categoria'}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: '#555' }}>▼</Text>
+                </TouchableOpacity>
+
+                {mostrarListaCategorias && (
+                    <View style={styles.containerDropdown}>
+                        {categorias.length === 0 ? (
+                            <Text style={{ padding: 10, color: '#777', fontSize: 13 }}>Nenhuma categoria disponível</Text>
+                        ) : (
+                            categorias.map((cat) => (
+                                <TouchableOpacity 
+                                    key={cat.id} 
+                                    style={styles.itemDropdown}
+                                    onPress={() => {
+                                        setCategoriaSelecionadaId(cat.id);
+                                        setCategoriaSelecionadaNome(cat.nome);
+                                        setMostrarListaCategorias(false);
+                                    }}
+                                >
+                                    <Text style={{ fontSize: 14, color: '#000' }}>{cat.nome}</Text>
+                                </TouchableOpacity>
+                            ))
+                        )}
+                    </View>
+                )}
 
                 <Text style={styles.label}>Descrição:</Text>
                 <TextInput 
@@ -197,6 +241,32 @@ const styles = StyleSheet.create({
         marginBottom: 14,
         fontSize: 14,
         color: '#000000',
+    },
+    inputSeletor: {
+        borderWidth: 1,
+        borderColor: '#777777',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        backgroundColor: '#FFFFFF',
+        marginBottom: 14,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    containerDropdown: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#777777',
+        borderRadius: 8,
+        marginBottom: 14,
+        marginTop: -10,
+        overflow: 'hidden',
+    },
+    itemDropdown: {
+        padding: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: '#EEEEEE',
     },
     boxFoto: {
         borderWidth: 1,
