@@ -136,3 +136,21 @@ export async function avaliarOcorrencia(ocorrenciaId: string, tipoAvaliacao: str
         throw new Error(erroTexto || 'Erro ao avaliar ocorrência.');
     }
 }
+
+export async function atualizarStatusOcorrencia(ocorrenciaId: string, novoStatus: string): Promise<void> {
+    const token = await AsyncStorage.getItem('@avisa_ai_token');
+
+    const response = await fetch(`${API_URL}/ocorrencias/${ocorrenciaId}/status`, {
+        method: 'PATCH',
+        headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ status: novoStatus }),
+    });
+
+    if (!response.ok) {
+        const erroTexto = await response.text();
+        throw new Error(erroTexto || 'Erro ao atualizar status da ocorrência.');
+    }
+}
