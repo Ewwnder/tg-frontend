@@ -8,6 +8,7 @@ export default function CadastrarCategoriaScreen() {
   const router = useRouter();
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
+  const [carregando, setCarregando] = useState(false);
 
   const handleCadastrar = async () => {
     if (!nome.trim() || !descricao.trim()) {
@@ -15,12 +16,15 @@ export default function CadastrarCategoriaScreen() {
       return;
     }
 
+    setCarregando(true);
     try {
       await cadastrarCategoria({ nome, descricao });
       alert('Categoria cadastrada com sucesso!');
       router.back();
     } catch (error: any) {
       alert(error.message || 'Erro ao cadastrar categoria.');
+    } finally {
+      setCarregando(false);
     }
   };
 
@@ -59,12 +63,16 @@ export default function CadastrarCategoriaScreen() {
 
           <Text style={styles.label}>Status:</Text>
           <View style={styles.selectBox}>
-            <Text style={styles.textoSelect}>ATIVO ▾</Text>
+            <Text style={styles.textoSelect}>ATIVO (Automático ao cadastrar)</Text>
           </View>
         </View>
 
-        <TouchableOpacity style={styles.botaoSalvar} onPress={handleCadastrar}>
-          <Text style={styles.textoBotaoSalvar}>Cadastrar Categoria</Text>
+        <TouchableOpacity 
+          style={[styles.botaoSalvar, carregando && { opacity: 0.7 }]} 
+          disabled={carregando}
+          onPress={handleCadastrar}
+        >
+          <Text style={styles.textoBotaoSalvar}>{carregando ? 'Cadastrando...' : 'Cadastrar Categoria'}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.botaoVoltarTela} onPress={() => router.back() as any}>
@@ -167,7 +175,7 @@ const styles = StyleSheet.create({
   },
   textoSelect: {
     fontSize: 13,
-    color: '#000000',
+    color: '#555555',
   },
   botaoSalvar: {
     backgroundColor: '#008018',

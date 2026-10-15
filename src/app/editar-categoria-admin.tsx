@@ -2,15 +2,17 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { atualizarCategoria } from "../services/categoriaService";
+import { atualizarCategoria, inativarCategoria } from "../services/categoriaService";
 
 export default function EditarCategoriaScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   
-  const id = (params.id as string) || '1';
-  const [nome, setNome] = useState((params.nome as string) || 'Buraco');
-  const [descricao, setDescricao] = useState((params.descricao as string) || 'Categoria usada para buracos em ruas, calçadas, locais públicos');
+  const id = (params.id as string) || '';
+  const [nome, setNome] = useState((params.nome as string) || '');
+  const [descricao, setDescricao] = useState((params.descricao as string) || '');
+  const [status] = useState((params.status as string) || 'ATIVO');
+  const [carregando, setCarregando] = useState(false);
 
   const handleEditar = async () => {
     if (!nome.trim() || !descricao.trim()) {
@@ -18,12 +20,25 @@ export default function EditarCategoriaScreen() {
       return;
     }
 
+    setCarregando(true);
     try {
       await atualizarCategoria(id, { nome, descricao });
       alert('Categoria atualizada com sucesso!');
       router.back();
     } catch (error: any) {
       alert(error.message || 'Erro ao atualizar categoria.');
+    } finally {
+      setCarregando(false);
+    }
+  };
+
+  const handleInativar = async () => {
+    try {
+      await inativarCategoria(id);
+      alert('Categoria inativada com sucesso!');
+      router.back();
+    } catch (error: any) {
+      alert(error.message || 'Erro ao inativar categoria.');
     }
   };
 
@@ -57,12 +72,20 @@ export default function EditarCategoriaScreen() {
 
           <Text style={styles.label}>Status:</Text>
           <View style={styles.selectBox}>
-            <Text style={styles.textoSelect}>ATIVO ▾</Text>
+            <Text style={styles.textoSelect}>{status}</Text>
           </View>
         </View>
 
-        <TouchableOpacity style={styles.botaoSalvar} onPress={handleEditar}>
-          <Text style={styles.textoBotaoSalvar}>Editar Categoria</Text>
+        <TouchableOpacity 
+          style={[styles.botaoSalvar, carregando && { opacity: 0.7 }]} 
+          disabled={carregando}
+          onPress={handleEditar}
+        >
+          <Text style={styles.textoBotaoSalvar}>{carregando ? 'Salvando...' : 'Editar Categoria'}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.botaoInativar} onPress={handleInativar}>
+          <Text style={styles.textoBotaoInativar}>Inativar Categoria</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.botaoVoltarTela} onPress={() => router.back() as any}>
@@ -179,6 +202,18 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   textoBotaoSalvar: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  botaoInativar: {
+    backgroundColor: '#C62828',
+    borderRadius: 8,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  textoBotaoInativar: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold',

@@ -1,9 +1,28 @@
 import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { listarCategorias } from "../services/categoriaService";
 
 export default function CategoriasScreen() {
   const router = useRouter();
+  const [categorias, setCategorias] = useState<any[]>([]);
+  const [carregando, setCarregando] = useState(true);
+
+  useEffect(() => {
+    carregarCategorias();
+  }, []);
+
+  const carregarCategorias = async () => {
+    try {
+      const dados = await listarCategorias();
+      setCategorias(dados);
+    } catch (error: any) {
+      alert(error.message || 'Erro ao carregar categorias.');
+    } finally {
+      setCarregando(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -24,28 +43,41 @@ export default function CategoriasScreen() {
           <Text style={styles.textoBotaoNovo}>+ Nova categoria</Text>
         </TouchableOpacity>
 
-        <View style={styles.cardCategoria}>
-          <View style={styles.linhaTopoCard}>
-            <Text style={styles.textoInfo}>
-              <Text style={styles.negrito}>Código da Categoria:</Text> 1
-            </Text>
-            <TouchableOpacity onPress={() => router.push('/editar-categoria-admin' as any)}>
-              <Text style={styles.botaoEditarCard}>✏️ Editar</Text>
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.textoInfo}>
-            <Text style={styles.negrito}>Nome:</Text> Buraco
-          </Text>
-          <Text style={styles.textoInfo}>
-            <Text style={styles.negrito}>Data de cadastro:</Text> 22/04/2025
-          </Text>
-          <Text style={styles.textoInfo}>
-            <Text style={styles.negrito}>Status:</Text> <Text style={styles.statusAtivo}>ATIVO</Text>
-          </Text>
-          <Text style={styles.textoInfo}>
-            <Text style={styles.negrito}>Descrição:</Text> Categoria usada para buracos em ruas, calçadas, locais públicos
-          </Text>
-        </View>
+        {carregando ? (
+          <Text style={{ textAlign: 'center', marginTop: 20 }}>Carregando...</Text>
+        ) : categorias.length === 0 ? (
+          <Text style={{ textAlign: 'center', marginTop: 20, color: '#777' }}>Nenhuma categoria cadastrada.</Text>
+        ) : (
+          categorias.map((cat) => (
+            <View key={cat.id} style={styles.cardCategoria}>
+              <View style={styles.linhaTopoCard}>
+                <Text style={styles.textoInfo}>
+                  <Text style={styles.negrito}>Código:</Text> {cat.id}
+                </Text>
+                <TouchableOpacity 
+                  onPress={() => router.push({
+                    pathname: '/editar-categoria-admin' as any,
+                    params: { id: cat.id, nome: cat.nome, descricao: cat.descricao, status: cat.status ? 'ATIVO' : 'INATIVO' }
+                  })}
+                >
+                  <Text style={styles.botaoEditarCard}>✏️ Editar</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.textoInfo}>
+                <Text style={styles.negrito}>Nome:</Text> {cat.nome}
+              </Text>
+              <Text style={styles.textoInfo}>
+                <Text style={styles.negrito}>Data de cadastro:</Text> {cat.dataCadastro ? new Date(cat.dataCadastro).toLocaleDateString() : 'N/D'}
+              </Text>
+              <Text style={styles.textoInfo}>
+                <Text style={styles.negrito}>Status:</Text> <Text style={cat.status ? styles.statusAtivo : styles.statusInativo}>{cat.status ? 'ATIVO' : 'INATIVO'}</Text>
+              </Text>
+              <Text style={styles.textoInfo}>
+                <Text style={styles.negrito}>Descrição:</Text> {cat.descricao}
+              </Text>
+            </View>
+          ))
+        )}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -140,6 +172,10 @@ const styles = StyleSheet.create({
   },
   statusAtivo: {
     color: '#008018',
+    fontWeight: 'bold',
+  },
+  statusInativo: {
+    color: '#C62828',
     fontWeight: 'bold',
   },
   botaoEditarCard: {
