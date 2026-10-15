@@ -118,3 +118,21 @@ export async function buscarOcorrenciaPorId(id: string): Promise<any> {
 
     return await response.json();
 }
+
+export async function avaliarOcorrencia(ocorrenciaId: string, tipoAvaliacao: string): Promise<void> {
+    const token = await AsyncStorage.getItem('@avisa_ai_token');
+
+    const response = await fetch(`${API_URL}/ocorrencias/${ocorrenciaId}/avaliar`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ tipoAvaliacao }),
+    });
+
+    if (!response.ok) {
+        const erroTexto = await response.text();
+        throw new Error(erroTexto || 'Erro ao avaliar ocorrência.');
+    }
+}
