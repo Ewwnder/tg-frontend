@@ -1,9 +1,43 @@
-import { useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { avaliarOcorrencia, buscarOcorrenciaPorId } from "../services/ocorrenciaService";
 
 export default function DetalhesOcorrenciaScreen() {
     const router = useRouter();
+    const params = useLocalSearchParams();
+    const ocorrenciaId = (params.id as string) || '';
+
+    const [ocorrencia, setOcorrencia] = useState<any>(null);
+    const [carregando, setCarregando] = useState(true);
+
+    useEffect(() => {
+        if (ocorrenciaId) {
+            carregarDetalhes();
+        }
+    }, [ocorrenciaId]);
+
+    const carregarDetalhes = async () => {
+        try {
+            const dados = await buscarOcorrenciaPorId(ocorrenciaId);
+            setOcorrencia(dados);
+        } catch (error: any) {
+            alert(error.message || 'Erro ao carregar detalhes da ocorrência.');
+        } finally {
+            setCarregando(false);
+        }
+    };
+
+    const handleAvaliar = async (tipo: 'POSITIVA' | 'NEGATIVA') => {
+        try {
+            await avaliarOcorrencia(ocorrenciaId, tipo);
+            alert('Avaliação registrada com sucesso!');
+            carregarDetalhes();
+        } catch (error: any) {
+            alert(error.message || 'Erro ao avaliar ocorrência.');
+        }
+    };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -17,28 +51,63 @@ export default function DetalhesOcorrenciaScreen() {
             <ScrollView contentContainerStyle={styles.scroll}>
                 <Text style={styles.tituloSecao}>🔍 Detalhes da Ocorrência</Text>
 
-                <View style={styles.cardDetalhe}>
-                    <Text style={styles.label}>Categoria:</Text>
-                    <Text style={styles.valor}>Buraco na Rua</Text>
+                {carregando ? (
+                    <Text style={{ textAlign: 'center', marginTop: 20 }}>Carregando...</Text>
+                ) : (
+                    <>
+                        <View style={styles.cardDetalhe}>
+                            <Text style={styles.label}>Categoria:</Text>
+                            <Text style={styles.valor}>{ocorrencia?.categoriaNome || 'Categoria não informada'}</Text>
 
-                    <Text style={styles.label}>Endereço:</Text>
-                    <Text style={styles.valor}>Avenida Tiradentes, 1000</Text>
+                            <Text style={styles.label}>Descrição:</Text>
+                            <Text style={styles.valor}>{ocorrencia?.descricao || 'Sem descrição'}</Text>
 
-                    <Text style={styles.label}>Coordenadas:</Text>
-                    <Text style={styles.valor}>Lat: -23.290938 | Long: -47.298299</Text>
+                            <Text style={styles.label}>Endereço:</Text>
+                            <Text style={styles.valor}>{ocorrencia?.localizacao?.logradouro || 'Endereço não informado'}</Text>
 
-                    <Text style={styles.label}>Foto Registrada:</Text>
-                    <View style={styles.boxFoto}>
-                        <Text style={styles.textoFoto}>[Visualização da Imagem]</Text>
-                    </View>
-                </View>
+                            <Text style={styles.label}>Coordenadas:</Text>
+                            <Text style={styles.valor}>
+                                Lat: {ocorrencia?.localizacao?.latitude || '0'} | Long: {ocorrencia?.localizacao?.longitude || '0'}
+                            </Text>
 
-                <TouchableOpacity 
-                    style={styles.botaoVoltarLista} 
-                    onPress={() => router.back() as any}
-                >
-                    <Text style={styles.textoBotaoVoltar}>Voltar para Lista</Text>
-                </TouchableOpacity>
+                            <Text style={styles.label}>Status:</Text>
+                            <Text style={[styles.valor, { fontWeight: 'bold', color: '#C62828' }]}>
+                                {ocorrencia?.statusOcorrencia || 'PENDENTE'}
+                            </Text>
+
+                            <Text style={styles.label}>Foto Registrada:</Text>
+                            <View style={styles.boxFoto}>
+                                {ocorrencia?.urlFoto ? (
+                                    <Image source={{ uri: ocorrencia.urlFoto }} style={styles.imagemPreview} />
+                                ) : (
+                                    <Text style={styles.textoFoto}>[Sem imagem]</Text>
+                                )}
+                            </View>
+
+                            <Text style={[styles.label, { marginTop: 15, textAlign: 'center' }]}>Avaliações dos cidadãos</Text>
+                            <View style={styles.avaliacoesContainer}>
+                                <TouchableOpacity style={styles.avaliacaoBox} onPress={() => handleAvaliar('POSITIVA')}>
+                                    <Text style={{ fontSize: 20 }}>👍</Text>
+                                    <Text style={styles.textoResolvido}>Positiva</Text>
+                                    <Text style={styles.negrito}>{ocorrencia?.avaliacoesPositivas || 0}</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity style={styles.avaliacaoBox} onPress={() => handleAvaliar('NEGATIVA')}>
+                                    <Text style={{ fontSize: 20 }}>👎</Text>
+                                    <Text style={styles.textoNaoResolvido}>Negativa</Text>
+                                    <Text style={styles.negrito}>{ocorrencia?.avaliacoesNegativas || 0}</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+
+                        <TouchableOpacity 
+                            style={styles.botaoVoltarLista} 
+                            onPress={() => router.back() as any}
+                        >
+                            <Text style={styles.textoBotaoVoltar}>Voltar para Lista</Text>
+                        </TouchableOpacity>
+                    </>
+                )}
             </ScrollView>
         </SafeAreaView>
     );
@@ -108,10 +177,47 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         marginTop: 4,
+        overflow: 'hidden',
     },
     textoFoto: {
         color: '#777777',
         fontStyle: 'italic',
+    },
+    imagemPreview: {
+        width: '100%',
+        height: '100%',
+        resizeMode: 'cover',
+    },
+    avaliacoesContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        marginTop: 8,
+    },
+    avaliacaoBox: {
+        alignItems: 'center',
+        padding: 8,
+        borderWidth: 1,
+        borderColor: '#DDD',
+        borderRadius: 8,
+        minWidth: 100,
+        backgroundColor: '#FAFAFA',
+    },
+    textoResolvido: {
+        fontSize: 11,
+        color: '#008018',
+        fontWeight: 'bold',
+        marginTop: 2,
+    },
+    textoNaoResolvido: {
+        fontSize: 11,
+        color: '#C62828',
+        fontWeight: 'bold',
+        marginTop: 2,
+    },
+    negrito: {
+        fontWeight: 'bold',
+        color: '#000',
+        marginTop: 2,
     },
     botaoVoltarLista: {
         backgroundColor: '#C62828',

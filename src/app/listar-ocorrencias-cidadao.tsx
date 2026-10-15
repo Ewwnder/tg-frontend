@@ -1,9 +1,28 @@
 import { useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useEffect, useState } from "react";
+import { FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { listarOcorrencias } from "../services/ocorrenciaService";
 
 export default function ListarOcorrenciasScreen() {
     const router = useRouter();
+    const [lista, setLista] = useState<any[]>([]);
+    const [carregando, setCarregando] = useState(true);
+
+    useEffect(() => {
+        carregarLista();
+    }, []);
+
+    const carregarLista = async () => {
+        try {
+            const dados = await listarOcorrencias();
+            setLista(dados);
+        } catch (error: any) {
+            alert(error.message || 'Erro ao carregar ocorrências.');
+        } finally {
+            setCarregando(false);
+        }
+    };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -15,29 +34,25 @@ export default function ListarOcorrenciasScreen() {
             </View>
 
             <ScrollView contentContainerStyle={styles.scroll}>
-                <Text style={styles.tituloSecao}>📋 Lista de Ocorrências</Text>
+                <Text style={styles.tituloSecao}>Lista de Ocorrências</Text>
 
-                <TouchableOpacity 
-                    style={styles.cardOcorrencia} 
-                    onPress={() => router.push('/detalhes-ocorrencia' as any)}
-                >
-                    <View>
-                        <Text style={styles.tituloCard}>Buraco na Rua</Text>
-                        <Text style={styles.textoCard}>Avenida Tiradentes, 1000</Text>
-                        <Text style={styles.statusPendente}>Status: Pendente</Text>
-                    </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                    style={styles.cardOcorrencia} 
-                    onPress={() => router.push('/detalhes-ocorrencia' as any)}
-                >
-                    <View>
-                        <Text style={styles.tituloCard}>Iluminação Apagada</Text>
-                        <Text style={styles.textoCard}>Rua XV de Novembro, 45</Text>
-                        <Text style={styles.statusResolvido}>Status: Resolvido</Text>
-                    </View>
-                </TouchableOpacity>
+                {carregando ? (
+                    <Text style={{ textAlign: 'center', marginTop: 20 }}>Carregando...</Text>
+                ) : (
+                    lista.map((item) => (
+                        <TouchableOpacity 
+                            key={item.id}
+                            style={styles.cardOcorrencia} 
+                            onPress={() => router.push(`/detalhes-ocorrencia?id=${item.id}` as any)}
+                        >
+                            <View>
+                                <Text style={styles.tituloCard}>{item.categoriaNome || 'Ocorrência'}</Text>
+                                <Text style={styles.textoCard}>{item.logradouro || 'Endereço não informado'}</Text>
+                                <Text style={styles.statusPendente}>Status: {item.statusOcorrencia || 'Pendente'}</Text>
+                            </View>
+                        </TouchableOpacity>
+                    ))
+                )}
             </ScrollView>
 
             <View style={styles.footer}>
@@ -59,7 +74,7 @@ export default function ListarOcorrenciasScreen() {
 
                 <TouchableOpacity 
                     style={styles.itemFooter}
-                    onPress={() => router.push('/notificacoes')}
+                    onPress={() => router.push('/notificacoes' as any)}
                 >
                     <Text style={styles.iconeFooter}>🔔</Text>
                     <Text style={styles.labelFooter}>Notificações</Text>
