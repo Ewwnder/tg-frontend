@@ -56,3 +56,27 @@ export async function cadastrarOcorrencia(dados: OcorrenciaCriarRequest): Promis
 
     return await response.text();
 }
+
+export async function listarOcorrencias(status?: string, categoria?: string, feitosPorMim?: boolean): Promise<any[]> {
+    const token = await AsyncStorage.getItem('@avisa_ai_token');
+    
+    const params = new URLSearchParams();
+    if (status) params.append('status', status);
+    if (categoria) params.append('categoria', categoria);
+    if (feitosPorMim !== undefined) params.append('feitosPorMim', feitosPorMim.toString());
+
+    const response = await fetch(`${API_URL}/ocorrencias?${params.toString()}`, {
+        method: 'GET',
+        headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+    });
+
+    if (!response.ok) {
+        const erroTexto = await response.text();
+        throw new Error(erroTexto || 'Erro ao listar ocorrências.');
+    }
+
+    return await response.json();
+}
