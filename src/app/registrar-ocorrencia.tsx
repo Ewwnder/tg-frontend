@@ -1,16 +1,23 @@
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from "expo-router";
-import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { cadastrarOcorrencia } from "../services/ocorrenciaService";
 
 export default function RegistrarOcorrenciaScreen() {
     const router = useRouter();
-    const [categoria, setCategoria] = useState('');
+    const [categoriaId] = useState('67a1234567890abcdef12345');
+    const [categoriaNome, setCategoriaNome] = useState('');
     const [latitude, setLatitude] = useState('-23.290938');
     const [longitude, setLongitude] = useState('-47.298299');
     const [logradouro, setLogradouro] = useState('Avenida Tiradentes');
+    const [bairro, setBairro] = useState('Centro');
+    const [cidade, setCidade] = useState('Itu');
+    const [estado, setEstado] = useState('SP');
+    const [descricao, setDescricao] = useState('');
     const [imagemUri, setImagemUri] = useState<string | null>(null);
+    const [carregando, setCarregando] = useState(false);
 
     const tirarFoto = async () => {
         const permissaoCamera = await ImagePicker.requestCameraPermissionsAsync();
@@ -32,24 +39,64 @@ export default function RegistrarOcorrenciaScreen() {
         }
     };
 
+    const handleEnviar = async () => {
+        if (!categoriaNome || !descricao) {
+            alert('Preencha a categoria e a descrição.');
+            return;
+        }
+
+        setCarregando(true);
+        try {
+            await cadastrarOcorrencia({
+                categoriaId,
+                categoriaNome,
+                descricao,
+                latitude: parseFloat(latitude),
+                longitude: parseFloat(longitude),
+                logradouro,
+                bairro,
+                cidade,
+                estado,
+                fotoUri: imagemUri || undefined,
+            });
+
+            alert('Ocorrência registrada com sucesso!');
+            router.back();
+        } catch (error: any) {
+            alert(error.message || 'Erro ao registrar ocorrência.');
+        } finally {
+            setCarregando(false);
+        }
+    };
+
     return (
         <SafeAreaView style={styles.container}>
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.botaoVoltar}>
+                <TouchableOpacity onPress={() => router.back() as any} style={styles.botaoVoltar}>
                     <Text style={styles.textoVoltar}>⏻</Text>
                 </TouchableOpacity>
                 <Text style={styles.tituloHeader}>Avisa Aí</Text>
             </View>
 
             <ScrollView contentContainerStyle={styles.scroll}>
-                <Text style={styles.tituloSecao}>➕ Registrar Ocorrência</Text>
+                <Text style={styles.tituloSecao}>Registrar Ocorrência</Text>
 
-                <Text style={styles.label}>Categoria:</Text>
+                <Text style={styles.label}>Categoria (Nome):</Text>
                 <TextInput 
                     style={styles.input} 
-                    placeholder="Selecione a categoria" 
-                    value={categoria} 
-                    onChangeText={setCategoria} 
+                    placeholder="Ex: Buraco, Iluminação" 
+                    placeholderTextColor="#777"
+                    value={categoriaNome} 
+                    onChangeText={setCategoriaNome} 
+                />
+
+                <Text style={styles.label}>Descrição:</Text>
+                <TextInput 
+                    style={styles.input} 
+                    placeholder="Descreva o problema" 
+                    placeholderTextColor="#777"
+                    value={descricao} 
+                    onChangeText={setDescricao} 
                 />
 
                 <Text style={styles.label}>Latitude:</Text>
@@ -85,8 +132,12 @@ export default function RegistrarOcorrenciaScreen() {
                     )}
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.botaoEnviar} onPress={() => router.back()}>
-                    <Text style={styles.textoEnviar}>Enviar Ocorrência</Text>
+                <TouchableOpacity 
+                    style={[styles.botaoEnviar, carregando && { opacity: 0.7 }]} 
+                    disabled={carregando}
+                    onPress={handleEnviar}
+                >
+                    <Text style={styles.textoEnviar}>{carregando ? 'Enviando...' : 'Enviar Ocorrência'}</Text>
                 </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>
