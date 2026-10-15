@@ -80,3 +80,22 @@ export async function listarOcorrencias(status?: string, categoria?: string, fei
 
     return await response.json();
 }
+
+export async function buscarOcorrenciasProximas(latitude: string, longitude: string): Promise<any[]> {
+    const token = await AsyncStorage.getItem('@avisa_ai_token');
+
+    const response = await fetch(`${API_URL}/ocorrencias/proximas?latitude=${latitude}&longitude=${longitude}`, {
+        method: 'GET',
+        headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+    });
+
+    if (!response.ok) {
+        const erroTexto = await response.text();
+        throw new Error(erroTexto || 'Erro ao buscar ocorrências próximas.');
+    }
+
+    return await response.json();
+}
