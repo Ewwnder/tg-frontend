@@ -1,307 +1,329 @@
-import * as ImagePicker from 'expo-image-picker';
+import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import {
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { listarCategorias } from "../services/categoriaService";
 import { cadastrarOcorrencia } from "../services/ocorrenciaService";
 
 export default function RegistrarOcorrenciaScreen() {
-    const router = useRouter();
-    
-    const [categorias, setCategorias] = useState<any[]>([]);
-    const [categoriaSelecionadaId, setCategoriaSelecionadaId] = useState('');
-    const [categoriaSelecionadaNome, setCategoriaSelecionadaNome] = useState('');
-    const [mostrarListaCategorias, setMostrarListaCategorias] = useState(false);
+  const router = useRouter();
 
-    const [latitude, setLatitude] = useState('-23.290938');
-    const [longitude, setLongitude] = useState('-47.298299');
-    const [logradouro, setLogradouro] = useState('Avenida Tiradentes');
-    const [bairro, setBairro] = useState('Centro');
-    const [cidade, setCidade] = useState('Itu');
-    const [estado, setEstado] = useState('SP');
-    const [descricao, setDescricao] = useState('');
-    const [imagemUri, setImagemUri] = useState<string | null>(null);
-    const [carregando, setCarregando] = useState(false);
+  const [categorias, setCategorias] = useState<any[]>([]);
+  const [categoriaSelecionadaId, setCategoriaSelecionadaId] = useState("");
+  const [categoriaSelecionadaNome, setCategoriaSelecionadaNome] = useState("");
+  const [mostrarListaCategorias, setMostrarListaCategorias] = useState(false);
 
-    useEffect(() => {
-        carregarCategorias();
-    }, []);
+  const [latitude, setLatitude] = useState("-23.290938");
+  const [longitude, setLongitude] = useState("-47.298299");
+  const [logradouro, setLogradouro] = useState("Avenida Tiradentes");
+  const [bairro, setBairro] = useState("Centro");
+  const [cidade, setCidade] = useState("Itu");
+  const [estado, setEstado] = useState("SP");
+  const [descricao, setDescricao] = useState("");
+  const [imagemUri, setImagemUri] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(false);
 
-    const carregarCategorias = async () => {
-        try {
-            const dados = await listarCategorias();
-            const ativas = dados.filter((cat: any) => cat.status !== false);
-            setCategorias(ativas);
-        } catch (error: any) {
-            console.log('Erro ao carregar categorias:', error.message);
-        }
-    };
+  useEffect(() => {
+    carregarCategorias();
+  }, []);
 
-    const tirarFoto = async () => {
-        const permissaoCamera = await ImagePicker.requestCameraPermissionsAsync();
-        
-        if (!permissaoCamera.granted) {
-            alert('Precisamos de permissão para acessar a câmera!');
-            return;
-        }
+  const carregarCategorias = async () => {
+    try {
+      const dados = await listarCategorias();
+      const ativas = dados.filter((cat: any) => cat.status !== false);
+      setCategorias(ativas);
+    } catch (error: any) {
+      console.log("Erro ao carregar categorias:", error.message);
+    }
+  };
 
-        const resultado = await ImagePicker.launchCameraAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
-            allowsEditing: true,
-            aspect: [4, 3],
-            quality: 0.8,
-        });
+  const tirarFoto = async () => {
+    const permissaoCamera = await ImagePicker.requestCameraPermissionsAsync();
 
-        if (!resultado.canceled) {
-            setImagemUri(resultado.assets[0].uri);
-        }
-    };
+    if (!permissaoCamera.granted) {
+      alert("Precisamos de permissão para acessar a câmera!");
+      return;
+    }
 
-    const handleEnviar = async () => {
-        if (!categoriaSelecionadaId || !descricao) {
-            alert('Selecione uma categoria e preencha a descrição.');
-            return;
-        }
+    const resultado = await ImagePicker.launchCameraAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
 
-        setCarregando(true);
-        try {
-            await cadastrarOcorrencia({
-                categoriaId: categoriaSelecionadaId,
-                categoriaNome: categoriaSelecionadaNome,
-                descricao,
-                latitude: parseFloat(latitude),
-                longitude: parseFloat(longitude),
-                logradouro,
-                bairro,
-                cidade,
-                estado,
-                fotoUri: imagemUri || undefined,
-            });
+    if (!resultado.canceled) {
+      setImagemUri(resultado.assets[0].uri);
+    }
+  };
 
-            alert('Ocorrência registrada com sucesso!');
-            router.back();
-        } catch (error: any) {
-            alert(error.message || 'Erro ao registrar ocorrência.');
-        } finally {
-            setCarregando(false);
-        }
-    };
+  const handleEnviar = async () => {
+    if (!categoriaSelecionadaId || !descricao) {
+      alert("Selecione uma categoria e preencha a descrição.");
+      return;
+    }
 
-    return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back() as any} style={styles.botaoVoltar}>
-                    <Text style={styles.textoVoltar}>⏻</Text>
-                </TouchableOpacity>
-                <Text style={styles.tituloHeader}>Avisa Aí</Text>
-            </View>
+    setCarregando(true);
+    try {
+      await cadastrarOcorrencia({
+        categoriaId: categoriaSelecionadaId,
+        categoriaNome: categoriaSelecionadaNome,
+        descricao,
+        latitude: parseFloat(latitude),
+        longitude: parseFloat(longitude),
+        logradouro,
+        bairro,
+        cidade,
+        estado,
+        fotoUri: imagemUri || undefined,
+      });
 
-            <ScrollView contentContainerStyle={styles.scroll}>
-                <Text style={styles.tituloSecao}>➕ Registrar Ocorrência</Text>
+      alert("Ocorrência registrada com sucesso!");
+      router.back();
+    } catch (error: any) {
+      alert(error.message || "Erro ao registrar ocorrência.");
+    } finally {
+      setCarregando(false);
+    }
+  };
 
-                <Text style={styles.label}>Categoria:</Text>
-                
-                <TouchableOpacity 
-                    style={styles.inputSeletor} 
-                    onPress={() => setMostrarListaCategorias(!mostrarListaCategorias)}
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => router.back() as any}
+          style={styles.botaoVoltar}
+        >
+          <Text style={styles.textoVoltar}>⏻</Text>
+        </TouchableOpacity>
+        <Text style={styles.tituloHeader}>Avisa Aí</Text>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <Text style={styles.tituloSecao}>➕ Registrar Ocorrência</Text>
+
+        <Text style={styles.label}>Categoria:</Text>
+
+        <TouchableOpacity
+          style={styles.inputSeletor}
+          onPress={() => setMostrarListaCategorias(!mostrarListaCategorias)}
+        >
+          <Text
+            style={{
+              color: categoriaSelecionadaNome ? "#000000" : "#777777",
+              fontSize: 14,
+            }}
+          >
+            {categoriaSelecionadaNome || "Selecione a categoria"}
+          </Text>
+          <Text style={{ fontSize: 12, color: "#555" }}>▼</Text>
+        </TouchableOpacity>
+
+        {mostrarListaCategorias && (
+          <View style={styles.containerDropdown}>
+            {categorias.length === 0 ? (
+              <Text style={{ padding: 10, color: "#777", fontSize: 13 }}>
+                Nenhuma categoria disponível
+              </Text>
+            ) : (
+              categorias.map((cat) => (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={styles.itemDropdown}
+                  onPress={() => {
+                    setCategoriaSelecionadaId(cat.id);
+                    setCategoriaSelecionadaNome(cat.nome);
+                    setMostrarListaCategorias(false);
+                  }}
                 >
-                    <Text style={{ color: categoriaSelecionadaNome ? '#000000' : '#777777', fontSize: 14 }}>
-                        {categoriaSelecionadaNome || 'Selecione a categoria'}
-                    </Text>
-                    <Text style={{ fontSize: 12, color: '#555' }}>▼</Text>
+                  <Text style={{ fontSize: 14, color: "#000" }}>
+                    {cat.nome}
+                  </Text>
                 </TouchableOpacity>
+              ))
+            )}
+          </View>
+        )}
 
-                {mostrarListaCategorias && (
-                    <View style={styles.containerDropdown}>
-                        {categorias.length === 0 ? (
-                            <Text style={{ padding: 10, color: '#777', fontSize: 13 }}>Nenhuma categoria disponível</Text>
-                        ) : (
-                            categorias.map((cat) => (
-                                <TouchableOpacity 
-                                    key={cat.id} 
-                                    style={styles.itemDropdown}
-                                    onPress={() => {
-                                        setCategoriaSelecionadaId(cat.id);
-                                        setCategoriaSelecionadaNome(cat.nome);
-                                        setMostrarListaCategorias(false);
-                                    }}
-                                >
-                                    <Text style={{ fontSize: 14, color: '#000' }}>{cat.nome}</Text>
-                                </TouchableOpacity>
-                            ))
-                        )}
-                    </View>
-                )}
+        <Text style={styles.label}>Descrição:</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Descreva o problema"
+          placeholderTextColor="#777"
+          value={descricao}
+          onChangeText={setDescricao}
+        />
 
-                <Text style={styles.label}>Descrição:</Text>
-                <TextInput 
-                    style={styles.input} 
-                    placeholder="Descreva o problema" 
-                    placeholderTextColor="#777"
-                    value={descricao} 
-                    onChangeText={setDescricao} 
-                />
+        <Text style={styles.label}>Latitude:</Text>
+        <TextInput
+          style={styles.input}
+          value={latitude}
+          onChangeText={setLatitude}
+        />
 
-                <Text style={styles.label}>Latitude:</Text>
-                <TextInput 
-                    style={styles.input} 
-                    value={latitude} 
-                    onChangeText={setLatitude} 
-                />
+        <Text style={styles.label}>Longitude:</Text>
+        <TextInput
+          style={styles.input}
+          value={longitude}
+          onChangeText={setLongitude}
+        />
 
-                <Text style={styles.label}>Longitude:</Text>
-                <TextInput 
-                    style={styles.input} 
-                    value={longitude} 
-                    onChangeText={setLongitude} 
-                />
+        <Text style={styles.label}>Logradouro:</Text>
+        <TextInput
+          style={styles.input}
+          value={logradouro}
+          onChangeText={setLogradouro}
+        />
 
-                <Text style={styles.label}>Logradouro:</Text>
-                <TextInput 
-                    style={styles.input} 
-                    value={logradouro} 
-                    onChangeText={setLogradouro} 
-                />
+        <Text style={styles.label}>Foto:</Text>
+        <TouchableOpacity style={styles.boxFoto} onPress={tirarFoto}>
+          {imagemUri ? (
+            <Image source={{ uri: imagemUri }} style={styles.imagemPreview} />
+          ) : (
+            <>
+              <Text style={styles.iconeSeta}>⬆️</Text>
+              <Text style={styles.textoFoto}>Tirar foto ou enviar</Text>
+            </>
+          )}
+        </TouchableOpacity>
 
-                <Text style={styles.label}>Foto:</Text>
-                <TouchableOpacity style={styles.boxFoto} onPress={tirarFoto}>
-                    {imagemUri ? (
-                        <Image source={{ uri: imagemUri }} style={styles.imagemPreview} />
-                    ) : (
-                        <>
-                            <Text style={styles.iconeSeta}>⬆️</Text>
-                            <Text style={styles.textoFoto}>Tirar foto ou enviar</Text>
-                        </>
-                    )}
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                    style={[styles.botaoEnviar, carregando && { opacity: 0.7 }]} 
-                    disabled={carregando}
-                    onPress={handleEnviar}
-                >
-                    <Text style={styles.textoEnviar}>{carregando ? 'Enviando...' : 'Enviar Ocorrência'}</Text>
-                </TouchableOpacity>
-            </ScrollView>
-        </SafeAreaView>
-    );
+        <TouchableOpacity
+          style={[styles.botaoEnviar, carregando && { opacity: 0.7 }]}
+          disabled={carregando}
+          onPress={handleEnviar}
+        >
+          <Text style={styles.textoEnviar}>
+            {carregando ? "Enviando..." : "Enviar Ocorrência"}
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#F5F5F5',
-    },
-    header: {
-        height: 60,
-        backgroundColor: '#C62828',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 16,
-    },
-    botaoVoltar: {
-        position: 'absolute',
-        left: 16,
-    },
-    textoVoltar: {
-        fontSize: 22,
-        color: '#FFFFFF',
-    },
-    tituloHeader: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        color: '#FFFFFF',
-        fontStyle: 'italic',
-    },
-    scroll: {
-        padding: 16,
-        paddingBottom: 30,
-    },
-    tituloSecao: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        marginBottom: 16,
-        color: '#000000',
-    },
-    label: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: '#000000',
-        marginBottom: 6,
-    },
-    input: {
-        borderWidth: 1,
-        borderColor: '#777777',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        backgroundColor: '#FFFFFF',
-        marginBottom: 14,
-        fontSize: 14,
-        color: '#000000',
-    },
-    inputSeletor: {
-        borderWidth: 1,
-        borderColor: '#777777',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 12,
-        backgroundColor: '#FFFFFF',
-        marginBottom: 14,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    containerDropdown: {
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#777777',
-        borderRadius: 8,
-        marginBottom: 14,
-        marginTop: -10,
-        overflow: 'hidden',
-    },
-    itemDropdown: {
-        padding: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: '#EEEEEE',
-    },
-    boxFoto: {
-        borderWidth: 1,
-        borderColor: '#777777',
-        borderStyle: 'dashed',
-        borderRadius: 8,
-        height: 150,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: '#FFFFFF',
-        marginBottom: 20,
-        overflow: 'hidden',
-    },
-    iconeSeta: {
-        fontSize: 28,
-        marginBottom: 4,
-    },
-    textoFoto: {
-        fontWeight: 'bold',
-        color: '#333333',
-    },
-    imagemPreview: {
-        width: '100%',
-        height: '100%',
-        resizeMode: 'cover',
-    },
-    botaoEnviar: {
-        backgroundColor: '#008018',
-        borderRadius: 8,
-        paddingVertical: 14,
-        alignItems: 'center',
-    },
-    textoEnviar: {
-        color: '#FFFFFF',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
+  container: {
+    flex: 1,
+    backgroundColor: "#F5F5F5",
+  },
+  header: {
+    height: 60,
+    backgroundColor: "#C62828",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  botaoVoltar: {
+    position: "absolute",
+    left: 16,
+  },
+  textoVoltar: {
+    fontSize: 22,
+    color: "#FFFFFF",
+  },
+  tituloHeader: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontStyle: "italic",
+  },
+  scroll: {
+    padding: 16,
+    paddingBottom: 30,
+  },
+  tituloSecao: {
+    fontSize: 20,
+    fontWeight: "bold",
+    marginBottom: 16,
+    color: "#000000",
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: "bold",
+    color: "#000000",
+    marginBottom: 6,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: "#777777",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: "#FFFFFF",
+    marginBottom: 14,
+    fontSize: 14,
+    color: "#000000",
+  },
+  inputSeletor: {
+    borderWidth: 1,
+    borderColor: "#777777",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: "#FFFFFF",
+    marginBottom: 14,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  containerDropdown: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#777777",
+    borderRadius: 8,
+    marginBottom: 14,
+    marginTop: -10,
+    overflow: "hidden",
+  },
+  itemDropdown: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#EEEEEE",
+  },
+  boxFoto: {
+    borderWidth: 1,
+    borderColor: "#777777",
+    borderStyle: "dashed",
+    borderRadius: 8,
+    height: 150,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    marginBottom: 20,
+    overflow: "hidden",
+  },
+  iconeSeta: {
+    fontSize: 28,
+    marginBottom: 4,
+  },
+  textoFoto: {
+    fontWeight: "bold",
+    color: "#333333",
+  },
+  imagemPreview: {
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
+  },
+  botaoEnviar: {
+    backgroundColor: "#008018",
+    borderRadius: 8,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  textoEnviar: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
 });
