@@ -75,7 +75,7 @@ export async function listarOcorrencias(
   if (feitosPorMim !== undefined)
     params.append("feitosPorMim", feitosPorMim.toString());
 
-  const response = await fetch(`${API_URL}/ocorrencias?${params.toString()}`, {
+  const response = await fetch(`${API_URL}/ocorrencia?${params.toString()}`, {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
@@ -98,7 +98,7 @@ export async function buscarOcorrenciasProximas(
   const token = await AsyncStorage.getItem("@avisa_ai_access_token");
 
   const response = await fetch(
-    `${API_URL}/ocorrencias/proximas?latitude=${latitude}&longitude=${longitude}`,
+    `${API_URL}/ocorrencia/proximas?latitude=${latitude}&longitude=${longitude}`,
     {
       method: "GET",
       headers: {
@@ -119,7 +119,7 @@ export async function buscarOcorrenciasProximas(
 export async function buscarOcorrenciaPorId(id: string): Promise<any> {
   const token = await AsyncStorage.getItem("@avisa_ai_access_token");
 
-  const response = await fetch(`${API_URL}/ocorrencias/${id}`, {
+  const response = await fetch(`${API_URL}/ocorrencia/${id}`, {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
@@ -142,7 +142,7 @@ export async function avaliarOcorrencia(
   const token = await AsyncStorage.getItem("@avisa_ai_access_token");
 
   const response = await fetch(
-    `${API_URL}/ocorrencias/${ocorrenciaId}/avaliar`,
+    `${API_URL}/ocorrencia/${ocorrenciaId}/avaliar?tipoAvaliacao=${tipoAvaliacao}`,
     {
       method: "POST",
       headers: {
@@ -165,17 +165,14 @@ export async function atualizarStatusOcorrencia(
 ): Promise<void> {
   const token = await AsyncStorage.getItem("@avisa_ai_access_token");
 
-  const response = await fetch(
-    `${API_URL}/ocorrencias/${ocorrenciaId}/status`,
-    {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ status: novoStatus }),
+  const response = await fetch(`${API_URL}/ocorrencia/${ocorrenciaId}/status`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-  );
+    body: JSON.stringify({ status: novoStatus }),
+  });
 
   if (!response.ok) {
     const erroTexto = await response.text();
