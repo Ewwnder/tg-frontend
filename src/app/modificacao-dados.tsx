@@ -1,13 +1,73 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { atualizarUsuario, buscarDadosPerfil } from "../services/usuarioService";
 
 export default function ModificacaoDadosScreen() {
     const router = useRouter();
-    const [nome, setNome] = useState('Francisco');
-    const [email, setEmail] = useState('teste.nicolas@nicolas.com');
-    const [telefone, setTelefone] = useState('(11) 11111-1111');
+    
+    const [id, setId] = useState('');
+    const [cpf, setCpf] = useState('');
+    const [nome, setNome] = useState('');
+    const [email, setEmail] = useState('');
+    const [telefone, setTelefone] = useState('');
+    const [senha, setSenha] = useState('');
+    const [carregando, setCarregando] = useState(true);
+    const [salvando, setSalvando] = useState(false);
+
+    useEffect(() => {
+        carregarDados();
+    }, []);
+
+    const carregarDados = async () => {
+        try {
+            const perfil = await buscarDadosPerfil();
+            if (perfil) {
+                setId(perfil.id || '1');
+                setCpf(perfil.cpf || '');
+                setNome(perfil.nome || '');
+                setEmail(perfil.email || '');
+                setTelefone(perfil.telefone || '');
+            }
+        } catch (error: any) {
+            alert(error.message || 'Erro ao carregar dados do usuário.');
+        } finally {
+            setCarregando(false);
+        }
+    };
+
+    const handleSalvar = async () => {
+        if (!nome.trim() || !email.trim() || !telefone.trim() || !senha.trim()) {
+            alert('Preencha todos os campos, incluindo sua senha atual para confirmar as alterações.');
+            return;
+        }
+
+        setSalvando(true);
+        try {
+            await atualizarUsuario(id, {
+                nome,
+                email,
+                telefone,
+                senha,
+            });
+
+            alert('Dados alterados com sucesso!');
+            router.back();
+        } catch (error: any) {
+            alert(error.message || 'Erro ao atualizar dados.');
+        } finally {
+            setSalvando(false);
+        }
+    };
+
+    if (carregando) {
+        return (
+            <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+                <Text style={{ fontSize: 16, color: '#333' }}>Carregando dados...</Text>
+            </SafeAreaView>
+        );
+    }
 
     return (
         <SafeAreaView style={styles.container}>
@@ -19,14 +79,21 @@ export default function ModificacaoDadosScreen() {
             </View>
 
             <ScrollView contentContainerStyle={styles.scroll}>
-                <Text style={styles.tituloSecao}>✏️ Modificar Dados</Text>
+                <Text style={styles.tituloSecao}>Modificar Dados</Text>
 
                 <View style={styles.formContainer}>
+                    <Text style={styles.label}>CPF (Não pode ser alterado):</Text>
+                    <TextInput 
+                        style={[styles.input, styles.inputDesativado]} 
+                        value={cpf} 
+                        editable={false} 
+                    />
+
                     <Text style={styles.label}>Nome:</Text>
                     <TextInput 
                         style={styles.input} 
                         value={nome} 
-                        onChangeText={setName => setNome(setName)} 
+                        onChangeText={setNome} 
                     />
 
                     <Text style={styles.label}>E-mail:</Text>
@@ -34,6 +101,8 @@ export default function ModificacaoDadosScreen() {
                         style={styles.input} 
                         value={email} 
                         onChangeText={setEmail} 
+                        keyboardType="email-address"
+                        autoCapitalize="none"
                     />
 
                     <Text style={styles.label}>Telefone:</Text>
@@ -41,17 +110,26 @@ export default function ModificacaoDadosScreen() {
                         style={styles.input} 
                         value={telefone} 
                         onChangeText={setTelefone} 
+                        keyboardType="phone-pad"
+                    />
+
+                    <Text style={styles.label}>Senha Atual (Obrigatório para confirmar):</Text>
+                    <TextInput 
+                        style={styles.input} 
+                        value={senha} 
+                        onChangeText={setSenha} 
+                        placeholder="Digite sua senha atual"
+                        placeholderTextColor="#888"
+                        secureTextEntry={true}
                     />
                 </View>
 
                 <TouchableOpacity 
-                    style={styles.botaoSalvar} 
-                    onPress={() => {
-                        alert('Dados alterados com sucesso!');
-                        router.back() as any;
-                    }}
+                    style={[styles.botaoSalvar, salvando && { opacity: 0.7 }]} 
+                    disabled={salvando}
+                    onPress={handleSalvar}
                 >
-                    <Text style={styles.textoBotaoSalvar}>Salvar Alterações</Text>
+                    <Text style={styles.textoBotaoSalvar}>{salvando ? 'Salvando...' : 'Salvar Alterações'}</Text>
                 </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>
@@ -119,6 +197,10 @@ const styles = StyleSheet.create({
         marginBottom: 14,
         fontSize: 14,
         color: '#000000',
+    },
+    inputDesativado: {
+        backgroundColor: '#EFEFEF',
+        color: '#666666',
     },
     botaoSalvar: {
         backgroundColor: '#008018',
