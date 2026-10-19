@@ -1,11 +1,55 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import * as Location from 'expo-location';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { buscarOcorrenciasProximas } from '../services/ocorrenciaService';
 
 export default function TelaGeralScreen(){
     const router = useRouter();
     const [modalVisivel, setModalVisivel] = useState(false);
+    
+    const [regiaoAtual, setRegiaoAtual] = useState({
+        latitude: -23.290938,
+        longitude: -47.298299,
+        latitudeDelta: 0.01,
+        longitudeDelta: 0.01,
+    });
+
+    const [ocorrencias, setOcorrencias] = useState<any[]>([]);
+
+    useEffect(() => {
+        carregarMapaEOcorrenciasProximas();
+    }, []);
+
+    const carregarMapaEOcorrenciasProximas = async () => {
+        try {
+            const { status } = await Location.requestForegroundPermissionsAsync();
+            
+            let lat = -23.290938;
+            let lon = -47.298299;
+
+            if (status === 'granted') {
+                const loc = await Location.getCurrentPositionAsync({});
+                lat = loc.coords.latitude;
+                lon = loc.coords.longitude;
+
+                setRegiaoAtual({
+                    latitude: lat,
+                    longitude: lon,
+                    latitudeDelta: 0.01,
+                    longitudeDelta: 0.01,
+                });
+            }
+
+            const dadosOcorrencias = await buscarOcorrenciasProximas(lat.toString(), lon.toString());
+            setOcorrencias(dadosOcorrencias);
+
+        } catch (error: any) {
+            console.log('Erro ao carregar ocorrências próximas:', error.message);
+        }
+    };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -14,24 +58,46 @@ export default function TelaGeralScreen(){
                     style={styles.botaoLogout}
                     onPress={() => setModalVisivel(true)}
                 >
-                    <Text style={styles.textoLogout}>X</Text>
+                    <Text style={styles.textoLogout}>⏻</Text>
                 </TouchableOpacity>
+                <Text style={styles.tituloHeader}>Avisa Aí</Text>
             </View>
 
             <View style={styles.conteudoMapa}>
-                <Text style={styles.textoMapa}>[MAPA]</Text>
-                <TouchableOpacity style={styles.botaoRegistrar} onPress={()=> router.push('/registrar-ocorrencia')}>
+                <MapView 
+                    provider={PROVIDER_GOOGLE}
+                    style={styles.mapa}
+                    region={regiaoAtual}
+                    showsUserLocation={true}
+                    showsMyLocationButton={true}
+                >
+                    {ocorrencias.map((item, index) => (
+                        item.localizacao && item.localizacao.latitude && item.localizacao.longitude ? (
+                            <Marker
+                                key={item.codigoString || index}
+                                coordinate={{
+                                    latitude: Number(item.localizacao.latitude),
+                                    longitude: Number(item.localizacao.longitude),
+                                }}
+                                title={item.categoriaNome || "Ocorrência"}
+                                description={`Status: ${item.statusOcorrencia || "Pendente"}`}
+                            />
+                        ) : null
+                    ))}
+                </MapView>
+
+                <TouchableOpacity style={styles.botaoRegistrar} onPress={()=> router.push('/registrar-ocorrencia' as any)}>
                     <Text style={styles.textoBotaoRegistrar}>+ Registrar Ocorrência</Text>
                 </TouchableOpacity>
             </View>
 
             <View style={styles.footer}>
-                <TouchableOpacity style={styles.itemFooter} onPress={() => router.push('/perfil')}>
+                <TouchableOpacity style={styles.itemFooter} onPress={() => router.push('/perfil' as any)}>
                     <Text style={styles.iconeFooter}>👤</Text>
                     <Text style={styles.labelFooter}>Meu perfil</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.itemFooter} onPress={() => router.push('/listar-ocorrencias-cidadao')}>
+                <TouchableOpacity style={styles.itemFooter} onPress={() => router.push('/listar-ocorrencias-cidadao' as any)}>
                     <Text style={styles.iconeFooter}>📋</Text>
                     <Text style={styles.labelFooter}>Ocorrências</Text>
                 </TouchableOpacity>
@@ -56,7 +122,7 @@ export default function TelaGeralScreen(){
                             style={styles.botaoSim} 
                             onPress={() => {
                                 setModalVisivel(false);
-                                router.replace('/');
+                                router.replace('/login' as any);
                             }}
                         >
                             <Text style={styles.textoBotaoSim}>Sim, quero me desconectar</Text>
@@ -72,7 +138,7 @@ export default function TelaGeralScreen(){
                 </View>
             </Modal>
         </SafeAreaView>
-    )
+    );
 }
 
 const styles = StyleSheet.create({
@@ -83,28 +149,36 @@ const styles = StyleSheet.create({
     header: {
         height: 60,
         backgroundColor: '#C62828',
-        justifyContent: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
         paddingHorizontal: 16,
     },
     botaoLogout: {
-        alignSelf: 'flex-start',
+        alignSelf: 'center',
     },
     textoLogout: {
         fontSize: 22,
         color: '#FFFFFF',
     },
+    tituloHeader: {
+        fontSize: 22,
+        fontWeight: 'bold',
+        color: '#FFFFFF',
+        fontStyle: 'italic',
+        marginLeft: 16,
+    },
     conteudoMapa: {
         flex: 1,
-        backgroundColor: '#E0E0E0',
-        justifyContent: 'center',
-        alignItems: 'center',
+        position: 'relative',
     },
-    textoMapa: {
-        fontSize: 16,
-        color: '#777777',
-        marginBottom: 20,
+    mapa: {
+        width: '100%',
+        height: '100%',
     },
     botaoRegistrar: {
+        position: 'absolute',
+        bottom: 24,
+        alignSelf: 'center',
         backgroundColor: '#C62828',
         paddingVertical: 12,
         paddingHorizontal: 20,
@@ -112,7 +186,7 @@ const styles = StyleSheet.create({
         elevation: 4,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
+        shadowOpacity: 0.3,
         shadowRadius: 4,
     },
     textoBotaoRegistrar: {
