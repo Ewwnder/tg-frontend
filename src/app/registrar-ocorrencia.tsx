@@ -1,4 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
+import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -31,6 +32,7 @@ export default function RegistrarOcorrenciaScreen() {
   const [descricao, setDescricao] = useState("");
   const [imagemUri, setImagemUri] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [obtendoLocalizacao, setObtendoLocalizacao] = useState(false);
 
   useEffect(() => {
     carregarCategorias();
@@ -43,6 +45,49 @@ export default function RegistrarOcorrenciaScreen() {
       setCategorias(ativas);
     } catch (error: any) {
       console.log("Erro ao carregar categorias:", error.message);
+    }
+  };
+
+  const obterLocalizacaoAtual = async () => {
+    setObtendoLocalizacao(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      
+      if (status !== "granted") {
+        alert("Precisamos de permissão para acessar a sua localização!");
+        setObtendoLocalizacao(false);
+        return;
+      }
+
+      const localizacao = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
+
+      const lat = localizacao.coords.latitude;
+      const lon = localizacao.coords.longitude;
+
+      setLatitude(lat.toString());
+      setLongitude(lon.toString());
+
+      const enderecos = await Location.reverseGeocodeAsync({
+        latitude: lat,
+        longitude: lon,
+      });
+
+      if (enderecos && enderecos.length > 0) {
+        const endereco = enderecos[0];
+        if (endereco.street) setLogradouro(endereco.street);
+        if (endereco.district || endereco.subregion) setBairro(endereco.district || endereco.subregion || "");
+        if (endereco.city) setCidade(endereco.city);
+        if (endereco.region) setEstado(endereco.region);
+      }
+
+      alert("Localização obtida com sucesso!");
+    } catch (error: any) {
+      alert("Não foi possível obter a localização atual.");
+      console.log(error);
+    } finally {
+      setObtendoLocalizacao(false);
     }
   };
 
@@ -162,6 +207,16 @@ export default function RegistrarOcorrenciaScreen() {
           value={descricao}
           onChangeText={setDescricao}
         />
+
+        <TouchableOpacity 
+          style={[styles.botaoLocalizacao, obtendoLocalizacao && { opacity: 0.7 }]}
+          onPress={obterLocalizacaoAtual}
+          disabled={obtendoLocalizacao}
+        >
+          <Text style={styles.textoBotaoLocalizacao}>
+            {obtendoLocalizacao ? "Obtendo localização..." : "Usar Localização Atual"}
+          </Text>
+        </TouchableOpacity>
 
         <Text style={styles.label}>Latitude:</Text>
         <TextInput
@@ -289,6 +344,18 @@ const styles = StyleSheet.create({
     padding: 12,
     borderBottomWidth: 1,
     borderBottomColor: "#EEEEEE",
+  },
+  botaoLocalizacao: {
+    backgroundColor: "#1976D2",
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  textoBotaoLocalizacao: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "bold",
   },
   boxFoto: {
     borderWidth: 1,
