@@ -97,16 +97,14 @@ export async function buscarOcorrenciasProximas(
 ): Promise<any[]> {
   const token = await AsyncStorage.getItem("@avisa_ai_access_token");
 
-  const response = await fetch(
-    `${API_URL}/ocorrencia/proximas?latitude=${latitude}&longitude=${longitude}`,
-    {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+  const response = await fetch(`${API_URL}/ocorrencia/proximas`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-  );
+    body: JSON.stringify({ latitude, longitude }),
+  });
 
   if (!response.ok) {
     const erroTexto = await response.text();
