@@ -18,7 +18,9 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "permissions": ["android.permission.POST_NOTIFICATIONS"],
       "package": "com.anonymous.tgreactnative",
+      "googleServicesFile": "./google-services.json",
       "usesCleartextTraffic": true,
       "config": {
         "googleMaps": {
@@ -31,6 +33,8 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "@react-native-firebase/app",
+      "@react-native-firebase/messaging",
       "expo-router",
       [
         "expo-splash-screen",

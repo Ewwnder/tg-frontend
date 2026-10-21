@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "957918309146",
+    "project_id": "avisaai-notifications",
+    "storage_bucket": "avisaai-notifications.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:957918309146:android:b269c7b32394a7001f9aa3",
+        "android_client_info": {
+          "package_name": "com.anonymous.tgreactnative"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDE_uA4RrUqgjjUBLItt6X1BcC3_bgaY9o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:957918309146:android:fb76046f06e080811f9aa3",
+        "android_client_info": {
+          "package_name": "com.teste"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDE_uA4RrUqgjjUBLItt6X1BcC3_bgaY9o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

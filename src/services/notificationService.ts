@@ -1,53 +1,64 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-    AuthorizationStatus,
-    getMessaging,
-    getToken,
-    onTokenRefresh,
-    requestPermission,
-} from '@react-native-firebase/messaging';
-import { API_URL } from './api';
+  getMessaging,
+  getToken,
+  onTokenRefresh,
+} from "@react-native-firebase/messaging";
+import { PermissionsAndroid, Platform } from "react-native";
+import { API_URL } from "./api";
 
 async function sendTokenToBackEnd(fcmToken: string) {
-    
-    const token = await AsyncStorage.getItem("@avisa_ai_access_token");
-    if(!token) return;
+  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
 
-    const response = await fetch(`${API_URL}/usuario/fcm-token`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application-json',
-            'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(fcmToken)
-    });
+  if (!token) return;
 
-    if (!response.ok) {
-        const erroTexto = await response.text();
-        throw new Error(erroTexto || "Erro ao registrar o fcmToken no backend.");
-    }
+  const response = await fetch(`${API_URL}/usuario/fcm-token`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: fcmToken,
+  });
 
-    return await response.text();
+  if (!response.ok) {
+    const erroTexto = await response.text();
+    throw new Error(erroTexto || "Erro ao registrar o fcmToken no backend.");
+  }
 
-
-    
+  return await response.text();
 }
 
-export async function pedirPermissaoParaNotificar(){
-    const messaging = await getMessaging();
-    const authStatus = await requestPermission(messaging);
+export async function pedirPermissaoParaNotificar() {
+  if (Platform.OS !== "android") return;
 
-    const enabled = authStatus === AuthorizationStatus.AUTHORIZED || authStatus === AuthorizationStatus.PROVISIONAL;
-    
-    if(enabled){
-        const fcmToken = await getToken(messaging);
+  if (Platform.Version >= 33) {
+    const resultado = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+    );
 
-        if(fcmToken){
-            await sendTokenToBackEnd(fcmToken);
-        }
+    if (resultado !== PermissionsAndroid.RESULTS.GRANTED) {
+      console.log("Permissão de notificação negada.");
+      return;
     }
+  }
 
-      onTokenRefresh(messaging, token => {
-        sendTokenToBackend(token)});
-    });
+  const messaging = getMessaging();
+  const fcmToken = await getToken(messaging);
+
+  if (fcmToken) {
+    await sendTokenToBackEnd(fcmToken);
+  }
+}
+
+export function observarAtualizacaoToken() {
+  const messaging = getMessaging();
+
+  return onTokenRefresh(messaging, async (fcmToken) => {
+    try {
+      await sendTokenToBackEnd(fcmToken);
+    } catch (error) {
+      console.error("Erro ao atualizar token FCM:", error);
+    }
+  });
 }
