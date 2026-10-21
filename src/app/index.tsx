@@ -1,5 +1,15 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { getMessaging } from '@react-native-firebase/messaging';
 import { router } from 'expo-router';
+import { AppRegistry, Pressable, StyleSheet, Text, View } from 'react-native';
+import { expo as appName } from '../../app.json';
+import App from './';
+
+getMessaging().setBackgroundMessageHandler(async (remoteMessage)=> {
+
+}
+
+)
+AppRegistry.registerComponent(appName.name, () => App);
 
 export default function HomeScreen() {
   return (
