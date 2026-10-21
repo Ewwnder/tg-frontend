@@ -18,7 +18,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.tgreactnative"
+      "package": "com.anonymous.tgreactnative",
+      "usesCleartextTraffic": true,
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyAOYx09Q_fZserRWHVPpOUlW_I8mDjl5Js"
+        }
+      }
     },
     "web": {
       "output": "static",
@@ -48,6 +54,18 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "d0434b6c-462a-4d9c-a2fd-53df2046b7a2"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d0434b6c-462a-4d9c-a2fd-53df2046b7a2"
     }
   }
 }
