@@ -1,17 +1,26 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { reenviarCodigoEmail, verificarCodigoEmail } from "../services/usuarioService";
+import {
+  reenviarCodigoEmail,
+  verificarCodigoEmail,
+} from "../services/usuarioService";
 
 export default function VerificacaoEmailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  
-  const email = (params.email as string) || '';
-  const [codigo, setCodigo] = useState('');
+
+  const email = (params.email as string) || "";
+  const [codigo, setCodigo] = useState("");
   const [carregando, setCarregando] = useState(false);
-  
+
   const [tempoRestante, setTempoRestante] = useState(15);
   const [podeReenviar, setPodeReenviar] = useState(false);
 
@@ -26,7 +35,7 @@ export default function VerificacaoEmailScreen() {
     }
   }, [tempoRestante]);
 
-  const codigoValido = codigo.length === 6;
+  const codigoValido = codigo.length === 8;
 
   const handleVerifica = async () => {
     if (!codigoValido) return;
@@ -34,10 +43,10 @@ export default function VerificacaoEmailScreen() {
     setCarregando(true);
     try {
       const mensagem = await verificarCodigoEmail(email, codigo);
-      alert(mensagem || 'E-mail verificado com sucesso!');
-      router.replace('/login' as any);
+      alert(mensagem || "E-mail verificado com sucesso!");
+      router.replace("/login" as any);
     } catch (error: any) {
-      alert(error.message || 'Erro ao verificar o código. Tente novamente.');
+      alert(error.message || "Erro ao verificar o código. Tente novamente.");
     } finally {
       setCarregando(false);
     }
@@ -46,11 +55,11 @@ export default function VerificacaoEmailScreen() {
   const handleReenviar = async () => {
     try {
       await reenviarCodigoEmail(email);
-      alert('Novo código de verificação enviado para o seu e-mail!');
+      alert("Novo código de verificação enviado para o seu e-mail!");
       setTempoRestante(15);
       setPodeReenviar(false);
     } catch (error: any) {
-      alert(error.message || 'Erro ao reenviar o código.');
+      alert(error.message || "Erro ao reenviar o código.");
     }
   };
 
@@ -59,39 +68,49 @@ export default function VerificacaoEmailScreen() {
       <View style={styles.card}>
         <Text style={styles.titulo}>Verificação de E-mail</Text>
         <Text style={styles.subtitulo}>
-          Digite o código de 6 dígitos enviado para {email ? <Text style={styles.negrito}>{email}</Text> : 'o seu e-mail cadastrado'}.
+          Digite o código de 8 dígitos enviado para{" "}
+          {email ? (
+            <Text style={styles.negrito}>{email}</Text>
+          ) : (
+            "o seu e-mail cadastrado"
+          )}
+          .
         </Text>
 
         <View style={styles.grupoEntrada}>
           <TextInput
             style={styles.entrada}
-            placeholder="000000"
+            placeholder="00000000"
             placeholderTextColor="#888"
-            keyboardType="numeric"
-            maxLength={6}
+            maxLength={8}
             value={codigo}
             onChangeText={setCodigo}
           />
         </View>
 
-        <TouchableOpacity 
-          style={[styles.botao, (!codigoValido || carregando) && styles.botaoDesabilitado]} 
-          disabled={!codigoValido || carregando} 
+        <TouchableOpacity
+          style={[
+            styles.botao,
+            (!codigoValido || carregando) && styles.botaoDesabilitado,
+          ]}
+          disabled={!codigoValido || carregando}
           onPress={handleVerifica}
         >
           <Text style={styles.textoBotao}>
-            {carregando ? 'Verificando...' : 'Verificar e Continuar'}
+            {carregando ? "Verificando..." : "Verificar e Continuar"}
           </Text>
         </TouchableOpacity>
 
         <View style={styles.containerReenvio}>
-          <TouchableOpacity 
-            disabled={!podeReenviar} 
-            onPress={handleReenviar}
-          >
-            <Text style={[styles.textoReenvio, !podeReenviar && styles.textoReenvioDesabilitado]}>
-              {podeReenviar 
-                ? 'Não recebeu? Reenviar código' 
+          <TouchableOpacity disabled={!podeReenviar} onPress={handleReenviar}>
+            <Text
+              style={[
+                styles.textoReenvio,
+                !podeReenviar && styles.textoReenvioDesabilitado,
+              ]}
+            >
+              {podeReenviar
+                ? "Não recebeu? Reenviar código"
                 : `Reenviar código em ${tempoRestante}s`}
             </Text>
           </TouchableOpacity>
@@ -104,79 +123,79 @@ export default function VerificacaoEmailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
-    justifyContent: 'center',
+    backgroundColor: "#F5F5F5",
+    justifyContent: "center",
     padding: 16,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderRadius: 12,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#333333',
+    borderColor: "#333333",
     elevation: 4,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
   },
   titulo: {
     fontSize: 24,
-    fontWeight: 'bold',
-    textAlign: 'center',
+    fontWeight: "bold",
+    textAlign: "center",
     marginBottom: 8,
-    color: '#000000',
+    color: "#000000",
   },
   subtitulo: {
     fontSize: 13,
-    color: '#666666',
-    textAlign: 'center',
+    color: "#666666",
+    textAlign: "center",
     marginBottom: 20,
   },
   negrito: {
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: "bold",
+    color: "#000000",
   },
   grupoEntrada: {
     marginBottom: 16,
   },
   entrada: {
     borderWidth: 1,
-    borderColor: '#333333',
+    borderColor: "#333333",
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 12,
     fontSize: 20,
-    textAlign: 'center',
+    textAlign: "center",
     letterSpacing: 8,
-    backgroundColor: '#FFFFFF',
-    color: '#000000',
+    backgroundColor: "#FFFFFF",
+    color: "#000000",
   },
   botao: {
-    backgroundColor: '#008018',
+    backgroundColor: "#008018",
     borderRadius: 10,
     paddingVertical: 14,
-    alignItems: 'center',
+    alignItems: "center",
   },
   botaoDesabilitado: {
-    backgroundColor: '#A5D6A7',
+    backgroundColor: "#A5D6A7",
     opacity: 0.7,
   },
   textoBotao: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   containerReenvio: {
     marginTop: 16,
-    alignItems: 'center',
+    alignItems: "center",
   },
   textoReenvio: {
     fontSize: 14,
-    color: '#C62828',
-    fontWeight: 'bold',
+    color: "#C62828",
+    fontWeight: "bold",
   },
   textoReenvioDesabilitado: {
-    color: '#888888',
+    color: "#888888",
   },
 });
