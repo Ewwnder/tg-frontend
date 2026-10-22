@@ -6,7 +6,16 @@ export interface CategoriaRequest {
   descricao: string;
 }
 
-export async function listarCategorias(): Promise<any[]> {
+export interface CategoriaListagemResponse {
+  id: string;
+  nome: string;
+  descricao: string;
+  dataCadastro: string;
+  dataUltimaAtualizacao: string;
+  status: boolean;
+}
+
+export async function listarCategorias(): Promise<CategoriaListagemResponse[]> {
   const token = await AsyncStorage.getItem("@avisa_ai_access_token");
 
   const response = await fetch(`${API_URL}/categoria`, {
