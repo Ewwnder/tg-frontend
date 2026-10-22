@@ -72,7 +72,6 @@ export default function EsqueceuSenhaScreen() {
     try {
       const resposta = await esqueciSenha({ cpf: cpf });
       Alert.alert(resposta);
-      router.push("/redefinir-senha");
     } catch (error: any) {
       Alert.alert(error.message);
     }
