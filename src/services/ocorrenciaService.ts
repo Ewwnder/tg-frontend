@@ -17,6 +17,30 @@ export interface OcorrenciaCriarRequest {
   fotoUri?: string;
 }
 
+export interface FiltrosOcorrencia {
+  status?: string;
+  categoria?: string;
+  feitosPorMim?: boolean;
+  page?: number;
+  size?: number;
+}
+
+export interface Pagina<T> {
+  content: T[];
+  totalPages: number;
+  totalElements: number;
+  number: number;
+  last: boolean;
+}
+
+export interface OcorrenciaListagemResponse {
+  codigoOcorrencia: string;
+  categoriaNome: string;
+  status: string;
+  dataOcorrencia: string;
+  nomeRua: string;
+}
+
 export async function cadastrarOcorrencia(
   dados: OcorrenciaCriarRequest,
 ): Promise<string> {
@@ -63,29 +87,36 @@ export async function cadastrarOcorrencia(
 }
 
 export async function listarOcorrencias(
-  status?: string,
-  categoria?: string,
-  feitosPorMim?: boolean,
-): Promise<any[]> {
+  filtros: FiltrosOcorrencia = {},
+): Promise<Pagina<OcorrenciaListagemResponse>> {
   const token = await AsyncStorage.getItem("@avisa_ai_access_token");
 
   const params = new URLSearchParams();
-  if (status) params.append("status", status);
-  if (categoria) params.append("categoria", categoria);
-  if (feitosPorMim !== undefined)
-    params.append("feitosPorMim", feitosPorMim.toString());
+
+  params.append("page", String(filtros.page ?? 0));
+  params.append("size", String(filtros.size ?? 100));
+
+  if (filtros.status) {
+    params.append("status", filtros.status);
+  }
+
+  if (filtros.categoria) {
+    params.append("categoria", filtros.categoria);
+  }
+
+  if (filtros.feitosPorMim) {
+    params.append("feitosPorMim", "true");
+  }
+
 
   const response = await fetch(`${API_URL}/ocorrencia?${params.toString()}`, {
-    method: "GET",
     headers: {
-      "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
 
   if (!response.ok) {
-    const erroTexto = await response.text();
-    throw new Error(erroTexto || "Erro ao listar ocorrências.");
+    throw new Error("Erro ao listar ocorrências.");
   }
 
   return await response.json();
