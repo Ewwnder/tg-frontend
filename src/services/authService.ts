@@ -1,3 +1,4 @@
+import { parseJwt } from "@/utils/jwtService";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_URL } from "./api";
 
@@ -47,15 +48,25 @@ export async function realizarLogin(
   await AsyncStorage.setItem("@avisa_ai_access_token", resultado.accessToken);
   await AsyncStorage.setItem("@avisa_ai_refresh_token", resultado.refreshToken);
 
-  if (resultado.role) {
-    await AsyncStorage.setItem("@avisa_ai_role", resultado.role);
+  const payload = parseJwt(resultado.accessToken)
+
+  if (payload) {
+  // ATENÇÃO: Dependendo de como seu backend gerou o token, 
+  // a claim da role pode se chamar 'role', 'roles', 'http://schemas.microsoft.com/ws/2005/05/identity/claims/role', etc.
+  const userRole = payload.role; 
+
+  if (userRole) {
+    await AsyncStorage.setItem("@avisa_ai_role", userRole);
   }
-  if (resultado.nome) {
-    await AsyncStorage.setItem("@avisa_ai_nome", resultado.nome);
+  
+  if (payload.nome || payload.name) {
+    await AsyncStorage.setItem("@avisa_ai_nome", payload.nome || payload.name);
   }
-  if (resultado.email) {
-    await AsyncStorage.setItem("@avisa_ai_email", resultado.email);
+  
+  if (payload.email) {
+    await AsyncStorage.setItem("@avisa_ai_email", payload.email);
   }
+}
 
   return resultado;
 }
