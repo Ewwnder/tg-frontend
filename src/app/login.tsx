@@ -10,6 +10,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { realizarLogin } from "../services/authService";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -106,6 +108,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Header />
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -217,6 +220,7 @@ export default function LoginScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+        <Footer />
       </ScrollView>
     </SafeAreaView>
   );

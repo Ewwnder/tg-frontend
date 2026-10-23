@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cadastrarUsuario } from '../services/usuarioService'
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
 
 export default function CadastroScreen() {
   const router = useRouter();
@@ -117,6 +119,7 @@ export default function CadastroScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Header />
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
           <Text style={styles.titulo}>Cadastrar-se</Text>
@@ -258,6 +261,7 @@ export default function CadastroScreen() {
             <Text style={styles.textoBotao}>Realizar Cadastro</Text>
           </TouchableOpacity>
         </View>
+        <Footer />
       </ScrollView>
     </SafeAreaView>
   );
@@ -270,6 +274,8 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingVertical: 20,
+    flexGrow: 1,
+    justifyContent: 'space-between'
   },
   card: {
     backgroundColor: '#FFFFFF',
