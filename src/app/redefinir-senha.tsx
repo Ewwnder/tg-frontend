@@ -1,3 +1,5 @@
+import Footer from "@/components/Footer";
+import Header from "@/components/Header";
 import { redefinirSenha } from "@/services/authService";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -88,6 +90,7 @@ export default function RedefinirSenhaScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Header />
       <View style={styles.content}>
         <View style={styles.card}>
           <Text style={styles.titulo}>Redefinir a Senha</Text>
@@ -131,6 +134,7 @@ export default function RedefinirSenhaScreen() {
           </TouchableOpacity>
         </View>
       </View>
+      <Footer />
     </SafeAreaView>
   );
 }
