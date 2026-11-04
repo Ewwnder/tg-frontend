@@ -116,7 +116,7 @@ export default function NotificacoesScreen() {
 
         <TouchableOpacity
           style={styles.itemFooter}
-          onPress={() => router.push("/ocorrencias" as any)}
+          onPress={() => router.push("/listar-ocorrencias-cidadao" as any)}
         >
           <Text style={styles.iconeFooter}>📑</Text>
           <Text style={styles.labelFooter}>Ocorrências</Text>

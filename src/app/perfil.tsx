@@ -118,7 +118,7 @@ export default function TelaPerfilScreen() {
 
             <TouchableOpacity
               style={styles.botaoAdmin}
-              onPress={() => router.push("/listar-ocorrencias-admin" as any)}
+              onPress={() => router.push("/listar-ocorrencias-cidadao" as any)}
             >
               <Text style={styles.textoBotaoAdmin}>
                 📋 Gerenciar Ocorrências
