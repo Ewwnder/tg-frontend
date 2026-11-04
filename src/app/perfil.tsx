@@ -1,4 +1,5 @@
 import { buscarDadosPerfil } from "@/services/usuarioService";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -30,12 +31,12 @@ export default function TelaPerfilScreen() {
     /*
         const storedNome = await AsyncStorage.getItem('@avisa_ai_nome');
         const storedEmail = await AsyncStorage.getItem('@avisa_ai_email');
-        const storedRole = await AsyncStorage.getItem('@avisa_ai_role');
         if (storedNome) setNome(storedNome);
         if (storedEmail) setEmail(storedEmail);
-        if (storedRole) setRole(storedRole);
-
         */
+    const storedRole = await AsyncStorage.getItem("@avisa_ai_role");
+
+    if (storedRole) setRole(storedRole);
 
     try {
       const perfil = await buscarDadosPerfil();

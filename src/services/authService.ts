@@ -48,25 +48,28 @@ export async function realizarLogin(
   await AsyncStorage.setItem("@avisa_ai_access_token", resultado.accessToken);
   await AsyncStorage.setItem("@avisa_ai_refresh_token", resultado.refreshToken);
 
-  const payload = parseJwt(resultado.accessToken)
+  const payload = parseJwt(resultado.accessToken);
 
   if (payload) {
-  // ATENÇÃO: Dependendo de como seu backend gerou o token, 
-  // a claim da role pode se chamar 'role', 'roles', 'http://schemas.microsoft.com/ws/2005/05/identity/claims/role', etc.
-  const userRole = payload.role; 
+    // ATENÇÃO: Dependendo de como seu backend gerou o token,
+    // a claim da role pode se chamar 'role', 'roles', 'http://schemas.microsoft.com/ws/2005/05/identity/claims/role', etc.
+    const userRole = payload.role;
 
-  if (userRole) {
-    await AsyncStorage.setItem("@avisa_ai_role", userRole);
+    if (userRole) {
+      await AsyncStorage.setItem("@avisa_ai_role", userRole);
+    }
+
+    if (payload.nome || payload.name) {
+      await AsyncStorage.setItem(
+        "@avisa_ai_nome",
+        payload.nome || payload.name,
+      );
+    }
+
+    if (payload.email) {
+      await AsyncStorage.setItem("@avisa_ai_email", payload.email);
+    }
   }
-  
-  if (payload.nome || payload.name) {
-    await AsyncStorage.setItem("@avisa_ai_nome", payload.nome || payload.name);
-  }
-  
-  if (payload.email) {
-    await AsyncStorage.setItem("@avisa_ai_email", payload.email);
-  }
-}
 
   return resultado;
 }

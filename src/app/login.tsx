@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { realizarLogin } from "../services/authService";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -27,7 +28,6 @@ export default function LoginScreen() {
   const temEspecial = /[!@#$%^&*(),.?":{}|<>]/.test(senha);
   const senhaValida =
     temTamanho && temMaiuscula && temMinuscula && temNumero && temEspecial;
-
   const validarCPF = (strCPF: string) => {
     const cpfLimpo = strCPF.replace(/\D/g, "");
 
@@ -100,6 +100,7 @@ export default function LoginScreen() {
       });
 
       alert("Login realizado com sucesso!");
+      
       router.replace("/tela-geral" as any);
     } catch (error: any) {
       alert(error.message || "Erro ao conectar com o servidor.");

@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Picker } from "@react-native-picker/picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -46,6 +47,25 @@ export default function ListarOcorrenciasScreen() {
   const [feitosPorMim, setFeitosPorMim] = useState(false);
   const [mostrarFiltros, setMostrarFiltros] = useState(false);
 
+  // Navega para a tela de detalhes conforme o perfil
+  const abrirDetalhesOcorrencia = async (id: string) => {
+    try {
+      const storedRole = await AsyncStorage.getItem("@avisa_ai_role");
+
+      const pathname =
+        storedRole === "ADMIN"
+          ? "/detalhes-ocorrencia-admin"
+          : "/detalhes-ocorrencia";
+
+      router.push({
+        pathname: pathname as any,
+        params: { id },
+      });
+    } catch (error) {
+      Alert.alert("Erro", "Não foi possível identificar seu perfil.");
+    }
+  };
+
   // Carrega as categorias disponíveis
   useEffect(() => {
     let ativo = true;
@@ -56,9 +76,13 @@ export default function ListarOcorrenciasScreen() {
 
         const categoriasAtivas = resposta.filter((cat) => cat.status === true);
 
-        setCategorias(categoriasAtivas);
+        if (ativo) {
+          setCategorias(categoriasAtivas);
+        }
       } catch (error: any) {
-        Alert.alert(error.message || "Erro ao carregar categorias");
+        if (ativo) {
+          Alert.alert(error.message || "Erro ao carregar categorias");
+        }
       }
     };
 
@@ -123,6 +147,7 @@ export default function ListarOcorrenciasScreen() {
 
   const formatarData = (data: string) => {
     const valor = new Date(data);
+
     if (Number.isNaN(valor.getTime())) {
       return "Data não informada";
     }
@@ -285,14 +310,7 @@ export default function ListarOcorrenciasScreen() {
             <TouchableOpacity
               key={item.codigoOcorrencia}
               style={styles.cardOcorrencia}
-              onPress={() =>
-                router.push({
-                  pathname: "/detalhes-ocorrencia",
-                  params: {
-                    id: item.codigoOcorrencia,
-                  },
-                })
-              }
+              onPress={() => abrirDetalhesOcorrencia(item.codigoOcorrencia)}
             >
               <View style={styles.cardConteudo}>
                 <View style={styles.cardInformacoes}>
