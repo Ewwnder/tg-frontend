@@ -85,7 +85,7 @@ export default function CadastrarCategoriaScreen() {
           <Text style={styles.iconeFooter}>👤</Text>
           <Text style={styles.labelFooter}>Meu perfil</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.itemFooter} onPress={() => router.push('/listar-ocorrencias-admin' as any)}>
+        <TouchableOpacity style={styles.itemFooter} onPress={() => router.push('/listar-ocorrencias-cidadao' as any)}>
           <Text style={styles.iconeFooter}>📋</Text>
           <Text style={styles.labelFooter}>Ocorrências</Text>
         </TouchableOpacity>

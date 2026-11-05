@@ -108,7 +108,6 @@ export async function listarOcorrencias(
     params.append("feitosPorMim", "true");
   }
 
-
   const response = await fetch(`${API_URL}/ocorrencia?${params.toString()}`, {
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -194,14 +193,15 @@ export async function atualizarStatusOcorrencia(
 ): Promise<void> {
   const token = await AsyncStorage.getItem("@avisa_ai_access_token");
 
-  const response = await fetch(`${API_URL}/ocorrencia/${ocorrenciaId}/status`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  const response = await fetch(
+    `${API_URL}/ocorrencia/${ocorrenciaId}?novoStatus=${encodeURIComponent(novoStatus)}`,
+    {
+      method: "PUT",
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     },
-    body: JSON.stringify({ status: novoStatus }),
-  });
+  );
 
   if (!response.ok) {
     const erroTexto = await response.text();

@@ -1,3 +1,4 @@
+import { Picker } from "@react-native-picker/picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -74,18 +75,17 @@ export default function DetalhesOcorrenciaAdminScreen() {
             {ocorrencia?.dataOcorrencia || "11/04/2025, 11:39"}
           </Text>
 
-          <View style={styles.statusContainer}>
-            <Text style={styles.negrito}>Status:</Text>
-            <View style={styles.bolaStatusVermelha} />
-            <Text style={styles.textoPendente}>
-              {ocorrencia?.statusOcorrencia || "Pendente"}
-            </Text>
-            <TouchableOpacity
-              style={styles.botaoAtualizarPequeno}
-              onPress={() => handleAtualizarStatus("EM_ANDAMENTO")}
+          <View style={styles.pickerContainer}>
+            <Picker
+              selectedValue={ocorrencia?.statusOcorrencia || "PENDENTE"}
+              style={{ height: 40, width: 170 }}
+              onValueChange={(itemValue) => handleAtualizarStatus(itemValue)}
             >
-              <Text style={styles.textoBotaoAtualizar}>Atualizar</Text>
-            </TouchableOpacity>
+              <Picker.Item label="Pendente" value="PENDENTE" />
+              <Picker.Item label="Em Andamento" value="EM_ANDAMENTO" />
+              <Picker.Item label="Concluído" value="CONCLUIDO" />
+              <Picker.Item label="Arquivado" value="ARQUIVADO" />
+            </Picker>
           </View>
 
           <Text style={styles.textoInfo}>
@@ -316,5 +316,16 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
     resizeMode: "cover",
+  },
+  pickerContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#DDDDDD",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginLeft: 8,
+    backgroundColor: "#FAFAFA",
   },
 });
