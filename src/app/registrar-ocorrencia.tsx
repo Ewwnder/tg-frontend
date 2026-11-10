@@ -14,9 +14,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { listarCategorias } from "../services/categoriaService";
 import { cadastrarOcorrencia } from "../services/ocorrenciaService";
+import HeaderComLogout from "@/components/HeaderComLogout";
+import { useTheme } from "../context/ThemeContext";
 
 export default function RegistrarOcorrenciaScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
 
   const [categorias, setCategorias] = useState<any[]>([]);
   const [categoriaSelecionadaId, setCategoriaSelecionadaId] = useState("");
@@ -142,55 +145,47 @@ export default function RegistrarOcorrenciaScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back() as any}
-          style={styles.botaoVoltar}
-        >
-          <Text style={styles.textoVoltar}>⏻</Text>
-        </TouchableOpacity>
-        <Text style={styles.tituloHeader}>Avisa Aí</Text>
-      </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
+      <HeaderComLogout />
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.tituloSecao}>➕ Registrar Ocorrência</Text>
+        <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>➕ Registrar Ocorrência</Text>
 
-        <Text style={styles.label}>Categoria:</Text>
+        <Text style={[styles.label, { color: colors.textoPrincipal }]}>Categoria:</Text>
 
         <TouchableOpacity
-          style={styles.inputSeletor}
+          style={[styles.inputSeletor, { backgroundColor: colors.superficie, borderColor: colors.borda }]}
           onPress={() => setMostrarListaCategorias(!mostrarListaCategorias)}
         >
           <Text
             style={{
-              color: categoriaSelecionadaNome ? "#000000" : "#777777",
+              color: categoriaSelecionadaNome ? colors.textoPrincipal : colors.textoSecundario,
               fontSize: 14,
             }}
           >
             {categoriaSelecionadaNome || "Selecione a categoria"}
           </Text>
-          <Text style={{ fontSize: 12, color: "#555" }}>▼</Text>
+          <Text style={{ fontSize: 12, color: colors.textoSecundario }}>▼</Text>
         </TouchableOpacity>
 
         {mostrarListaCategorias && (
-          <View style={styles.containerDropdown}>
+          <View style={[styles.containerDropdown, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
             {categorias.length === 0 ? (
-              <Text style={{ padding: 10, color: "#777", fontSize: 13 }}>
+              <Text style={{ padding: 10, color: colors.textoSecundario, fontSize: 13 }}>
                 Nenhuma categoria disponível
               </Text>
             ) : (
               categorias.map((cat) => (
                 <TouchableOpacity
                   key={cat.id}
-                  style={styles.itemDropdown}
+                  style={[styles.itemDropdown, { borderBottomColor: colors.borda }]}
                   onPress={() => {
                     setCategoriaSelecionadaId(cat.id);
                     setCategoriaSelecionadaNome(cat.nome);
                     setMostrarListaCategorias(false);
                   }}
                 >
-                  <Text style={{ fontSize: 14, color: "#000" }}>
+                  <Text style={{ fontSize: 14, color: colors.textoPrincipal }}>
                     {cat.nome}
                   </Text>
                 </TouchableOpacity>
@@ -199,64 +194,67 @@ export default function RegistrarOcorrenciaScreen() {
           </View>
         )}
 
-        <Text style={styles.label}>Descrição:</Text>
+        <Text style={[styles.label, { color: colors.textoPrincipal }]}>Descrição:</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
           placeholder="Descreva o problema"
-          placeholderTextColor="#777"
+          placeholderTextColor={colors.textoSecundario}
           value={descricao}
           onChangeText={setDescricao}
         />
 
         <TouchableOpacity 
-          style={[styles.botaoLocalizacao, obtendoLocalizacao && { opacity: 0.7 }]}
+          style={[styles.botaoLocalizacao, { backgroundColor: colors.secundarioFundo }, obtendoLocalizacao && { opacity: 0.7 }]}
           onPress={obterLocalizacaoAtual}
           disabled={obtendoLocalizacao}
         >
-          <Text style={styles.textoBotaoLocalizacao}>
+          <Text style={[styles.textoBotaoLocalizacao, { color: colors.secundarioTexto }]}>
             {obtendoLocalizacao ? "Obtendo localização..." : "Usar Localização Atual"}
           </Text>
         </TouchableOpacity>
 
-        <Text style={styles.label}>Latitude:</Text>
+        <Text style={[styles.label, { color: colors.textoPrincipal }]}>Latitude:</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
           value={latitude}
           onChangeText={setLatitude}
+          placeholderTextColor={colors.textoSecundario}
         />
 
-        <Text style={styles.label}>Longitude:</Text>
+        <Text style={[styles.label, { color: colors.textoPrincipal }]}>Longitude:</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
           value={longitude}
           onChangeText={setLongitude}
+          placeholderTextColor={colors.textoSecundario}
         />
 
-        <Text style={styles.label}>Logradouro:</Text>
+        <Text style={[styles.label, { color: colors.textoPrincipal }]}>Logradouro:</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
           value={logradouro}
           onChangeText={setLogradouro}
+          placeholderTextColor={colors.textoSecundario}
         />
 
-        <Text style={styles.label}>Foto:</Text>
-        <TouchableOpacity style={styles.boxFoto} onPress={tirarFoto}>
+        <Text style={[styles.label, { color: colors.textoPrincipal }]}>Foto:</Text>
+        <TouchableOpacity style={[styles.boxFoto, { backgroundColor: colors.superficie, borderColor: colors.borda }]} onPress={tirarFoto}>
           {imagemUri ? (
             <Image source={{ uri: imagemUri }} style={styles.imagemPreview} />
           ) : (
             <>
               <Text style={styles.iconeSeta}>⬆️</Text>
-              <Text style={styles.textoFoto}>Tirar foto ou enviar</Text>
+              <Text style={[styles.textoFoto, { color: colors.textoPrincipal }]}>Tirar foto ou enviar</Text>
             </>
           )}
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.botaoEnviar, carregando && { opacity: 0.7 }]}
+          style={[styles.botaoEnviar, { backgroundColor: colors.primario }, carregando && { opacity: 0.7 }]}
           disabled={carregando}
           onPress={handleEnviar}
         >
-          <Text style={styles.textoEnviar}>
+          <Text style={[styles.textoEnviar, { color: colors.textoPrimario }]}>
             {carregando ? "Enviando..." : "Enviar Ocorrência"}
           </Text>
         </TouchableOpacity>
@@ -268,29 +266,6 @@ export default function RegistrarOcorrenciaScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
-  },
-  header: {
-    height: 60,
-    backgroundColor: "#C62828",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  botaoVoltar: {
-    position: "absolute",
-    left: 16,
-  },
-  textoVoltar: {
-    fontSize: 22,
-    color: "#FFFFFF",
-  },
-  tituloHeader: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#FFFFFF",
-    fontStyle: "italic",
   },
   scroll: {
     padding: 16,
@@ -300,41 +275,32 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "bold",
     marginBottom: 16,
-    color: "#000000",
   },
   label: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#000000",
     marginBottom: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#777777",
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: "#FFFFFF",
     marginBottom: 14,
     fontSize: 14,
-    color: "#000000",
   },
   inputSeletor: {
     borderWidth: 1,
-    borderColor: "#777777",
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 12,
-    backgroundColor: "#FFFFFF",
     marginBottom: 14,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
   containerDropdown: {
-    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#777777",
     borderRadius: 8,
     marginBottom: 14,
     marginTop: -10,
@@ -343,29 +309,24 @@ const styles = StyleSheet.create({
   itemDropdown: {
     padding: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#EEEEEE",
   },
   botaoLocalizacao: {
-    backgroundColor: "#1976D2",
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: "center",
     marginBottom: 14,
   },
   textoBotaoLocalizacao: {
-    color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "bold",
   },
   boxFoto: {
     borderWidth: 1,
-    borderColor: "#777777",
     borderStyle: "dashed",
     borderRadius: 8,
     height: 150,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
     marginBottom: 20,
     overflow: "hidden",
   },
@@ -375,7 +336,6 @@ const styles = StyleSheet.create({
   },
   textoFoto: {
     fontWeight: "bold",
-    color: "#333333",
   },
   imagemPreview: {
     width: "100%",
@@ -383,13 +343,11 @@ const styles = StyleSheet.create({
     resizeMode: "cover",
   },
   botaoEnviar: {
-    backgroundColor: "#008018",
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: "center",
   },
   textoEnviar: {
-    color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "bold",
   },

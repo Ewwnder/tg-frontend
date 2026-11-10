@@ -1,7 +1,7 @@
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -9,10 +9,12 @@ import {
   pedirPermissaoParaNotificar,
 } from "../services/notificationService";
 import { buscarOcorrenciasProximas } from "../services/ocorrenciaService";
+import HeaderComLogout from "@/components/HeaderComLogout";
+import { useTheme } from "../context/ThemeContext";
 
 export default function TelaGeralScreen() {
   const router = useRouter();
-  const [modalVisivel, setModalVisivel] = useState(false);
+  const { colors } = useTheme();
 
   const [regiaoAtual, setRegiaoAtual] = useState({
     latitude: -23.290938,
@@ -63,16 +65,8 @@ export default function TelaGeralScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.botaoLogout}
-          onPress={() => setModalVisivel(true)}
-        >
-          <Text style={styles.textoLogout}>⏻</Text>
-        </TouchableOpacity>
-        <Text style={styles.tituloHeader}>Avisa Aí</Text>
-      </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
+      <HeaderComLogout />
 
       <View style={styles.conteudoMapa}>
         <MapView
@@ -100,20 +94,22 @@ export default function TelaGeralScreen() {
         </MapView>
 
         <TouchableOpacity
-          style={styles.botaoRegistrar}
+          style={[styles.botaoRegistrar, { backgroundColor: colors.primario }]}
           onPress={() => router.push("/registrar-ocorrencia" as any)}
         >
-          <Text style={styles.textoBotaoRegistrar}>+ Registrar Ocorrência</Text>
+          <Text style={[styles.textoBotaoRegistrar, { color: colors.textoPrimario }]}>
+            + Registrar Ocorrência
+          </Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { backgroundColor: colors.superficie, borderTopColor: colors.borda }]}>
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/perfil" as any)}
         >
           <Text style={styles.iconeFooter}>👤</Text>
-          <Text style={styles.labelFooter}>Meu perfil</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Meu perfil</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -121,7 +117,7 @@ export default function TelaGeralScreen() {
           onPress={() => router.push("/listar-ocorrencias-cidadao" as any)}
         >
           <Text style={styles.iconeFooter}>📋</Text>
-          <Text style={styles.labelFooter}>Ocorrências</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Ocorrências</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -129,43 +125,9 @@ export default function TelaGeralScreen() {
           onPress={() => router.push("/notificacoes" as any)}
         >
           <Text style={styles.iconeFooter}>🔔</Text>
-          <Text style={styles.labelFooter}>Notificações</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Notificações</Text>
         </TouchableOpacity>
       </View>
-
-      <Modal
-        transparent={true}
-        visible={modalVisivel}
-        animationType="fade"
-        onRequestClose={() => setModalVisivel(false)}
-      >
-        <View style={styles.overlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.tituloModal}>
-              Deseja se desconectar do AvisaAi?
-            </Text>
-
-            <TouchableOpacity
-              style={styles.botaoSim}
-              onPress={() => {
-                setModalVisivel(false);
-                router.replace("/login" as any);
-              }}
-            >
-              <Text style={styles.textoBotaoSim}>
-                Sim, quero me desconectar
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.botaoNao}
-              onPress={() => setModalVisivel(false)}
-            >
-              <Text style={styles.textoBotaoNao}>Não, quero continuar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -173,28 +135,6 @@ export default function TelaGeralScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
-  },
-  header: {
-    height: 60,
-    backgroundColor: "#C62828",
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-  },
-  botaoLogout: {
-    alignSelf: "center",
-  },
-  textoLogout: {
-    fontSize: 22,
-    color: "#FFFFFF",
-  },
-  tituloHeader: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#FFFFFF",
-    fontStyle: "italic",
-    marginLeft: 16,
   },
   conteudoMapa: {
     flex: 1,
@@ -208,7 +148,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: 24,
     alignSelf: "center",
-    backgroundColor: "#C62828",
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 24,
@@ -219,18 +158,15 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   textoBotaoRegistrar: {
-    color: "#FFFFFF",
     fontWeight: "bold",
     fontSize: 15,
   },
   footer: {
     height: 60,
-    backgroundColor: "#FFFFFF",
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
     borderTopWidth: 1,
-    borderColor: "#DDDDDD",
   },
   itemFooter: {
     alignItems: "center",
@@ -240,60 +176,6 @@ const styles = StyleSheet.create({
   },
   labelFooter: {
     fontSize: 11,
-    color: "#000000",
     marginTop: 2,
-  },
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  modalCard: {
-    width: "100%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 24,
-    alignItems: "center",
-    elevation: 6,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-  },
-  tituloModal: {
-    fontSize: 18,
-    fontWeight: "bold",
-    textAlign: "center",
-    marginBottom: 24,
-    color: "#000000",
-  },
-  botaoSim: {
-    width: "100%",
-    backgroundColor: "#C62828",
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  textoBotaoSim: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
-    fontSize: 15,
-  },
-  botaoNao: {
-    width: "100%",
-    backgroundColor: "#E0E0E0",
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#BDBDBD",
-  },
-  textoBotaoNao: {
-    color: "#333333",
-    fontWeight: "bold",
-    fontSize: 15,
   },
 });
