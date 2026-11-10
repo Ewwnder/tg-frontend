@@ -3,9 +3,12 @@ import { useEffect, useState } from "react";
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { avaliarOcorrencia, buscarOcorrenciaPorId } from "../services/ocorrenciaService";
+import HeaderComLogout from "@/components/HeaderComLogout";
+import { useTheme } from "../context/ThemeContext";
 
 export default function DetalhesOcorrenciaScreen() {
     const router = useRouter();
+    const { colors } = useTheme();
     const params = useLocalSearchParams();
     const ocorrenciaId = (params.id as string) || '';
 
@@ -40,71 +43,72 @@ export default function DetalhesOcorrenciaScreen() {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back() as any} style={styles.botaoVoltar}>
-                    <Text style={styles.textoVoltar}>⏻</Text>
-                </TouchableOpacity>
-                <Text style={styles.tituloHeader}>Avisa Aí</Text>
-            </View>
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
+            <HeaderComLogout />
 
             <ScrollView contentContainerStyle={styles.scroll}>
-                <Text style={styles.tituloSecao}>🔍 Detalhes da Ocorrência</Text>
+                <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>🔍 Detalhes da Ocorrência</Text>
 
                 {carregando ? (
-                    <Text style={{ textAlign: 'center', marginTop: 20 }}>Carregando...</Text>
+                    <Text style={{ textAlign: 'center', marginTop: 20, color: colors.textoSecundario }}>Carregando...</Text>
                 ) : (
                     <>
-                        <View style={styles.cardDetalhe}>
-                            <Text style={styles.label}>Categoria:</Text>
-                            <Text style={styles.valor}>{ocorrencia?.categoriaNome || 'Categoria não informada'}</Text>
+                        <View style={[styles.cardDetalhe, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+                            <Text style={[styles.label, { color: colors.textoSecundario }]}>Categoria:</Text>
+                            <Text style={[styles.valor, { color: colors.textoPrincipal }]}>{ocorrencia?.categoriaNome || 'Categoria não informada'}</Text>
 
-                            <Text style={styles.label}>Descrição:</Text>
-                            <Text style={styles.valor}>{ocorrencia?.descricao || 'Sem descrição'}</Text>
+                            <Text style={[styles.label, { color: colors.textoSecundario }]}>Descrição:</Text>
+                            <Text style={[styles.valor, { color: colors.textoPrincipal }]}>{ocorrencia?.descricao || 'Sem descrição'}</Text>
 
-                            <Text style={styles.label}>Endereço:</Text>
-                            <Text style={styles.valor}>{ocorrencia?.localizacao?.logradouro || 'Endereço não informado'}</Text>
+                            <Text style={[styles.label, { color: colors.textoSecundario }]}>Endereço:</Text>
+                            <Text style={[styles.valor, { color: colors.textoPrincipal }]}>{ocorrencia?.localizacao?.logradouro || 'Endereço não informado'}</Text>
 
-                            <Text style={styles.label}>Coordenadas:</Text>
-                            <Text style={styles.valor}>
+                            <Text style={[styles.label, { color: colors.textoSecundario }]}>Coordenadas:</Text>
+                            <Text style={[styles.valor, { color: colors.textoPrincipal }]}>
                                 Lat: {ocorrencia?.localizacao?.latitude || '0'} | Long: {ocorrencia?.localizacao?.longitude || '0'}
                             </Text>
 
-                            <Text style={styles.label}>Status:</Text>
-                            <Text style={[styles.valor, { fontWeight: 'bold', color: '#C62828' }]}>
+                            <Text style={[styles.label, { color: colors.textoSecundario }]}>Status:</Text>
+                            <Text style={[styles.valor, { fontWeight: 'bold', color: colors.alerta }]}>
                                 {ocorrencia?.statusOcorrencia || 'PENDENTE'}
                             </Text>
 
-                            <Text style={styles.label}>Foto Registrada:</Text>
-                            <View style={styles.boxFoto}>
+                            <Text style={[styles.label, { color: colors.textoSecundario }]}>Foto Registrada:</Text>
+                            <View style={[styles.boxFoto, { backgroundColor: colors.secundarioFundo }]}>
                                 {ocorrencia?.urlFoto ? (
                                     <Image source={{ uri: ocorrencia.urlFoto }} style={styles.imagemPreview} />
                                 ) : (
-                                    <Text style={styles.textoFoto}>[Sem imagem]</Text>
+                                    <Text style={[styles.textoFoto, { color: colors.textoSecundario }]}>[Sem imagem]</Text>
                                 )}
                             </View>
 
-                            <Text style={[styles.label, { marginTop: 15, textAlign: 'center' }]}>Avaliações dos cidadãos</Text>
+                            <Text style={[styles.label, { marginTop: 15, textAlign: 'center', color: colors.textoSecundario }]}>Avaliações dos cidadãos</Text>
                             <View style={styles.avaliacoesContainer}>
-                                <TouchableOpacity style={styles.avaliacaoBox} onPress={() => handleAvaliar('POSITIVA')}>
+                                <TouchableOpacity 
+                                    style={[styles.avaliacaoBox, { backgroundColor: colors.superficie, borderColor: colors.borda }]} 
+                                    onPress={() => handleAvaliar('POSITIVA')}
+                                >
                                     <Text style={{ fontSize: 20 }}>👍</Text>
-                                    <Text style={styles.textoResolvido}>Positiva</Text>
-                                    <Text style={styles.negrito}>{ocorrencia?.avaliacoesPositivas || 0}</Text>
+                                    <Text style={[styles.textoResolvido, { color: colors.sucesso }]}>Positiva</Text>
+                                    <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>{ocorrencia?.avaliacoesPositivas || 0}</Text>
                                 </TouchableOpacity>
 
-                                <TouchableOpacity style={styles.avaliacaoBox} onPress={() => handleAvaliar('NEGATIVA')}>
+                                <TouchableOpacity 
+                                    style={[styles.avaliacaoBox, { backgroundColor: colors.superficie, borderColor: colors.borda }]} 
+                                    onPress={() => handleAvaliar('NEGATIVA')}
+                                >
                                     <Text style={{ fontSize: 20 }}>👎</Text>
-                                    <Text style={styles.textoNaoResolvido}>Negativa</Text>
-                                    <Text style={styles.negrito}>{ocorrencia?.avaliacoesNegativas || 0}</Text>
+                                    <Text style={[styles.textoNaoResolvido, { color: colors.erro }]}>Negativa</Text>
+                                    <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>{ocorrencia?.avaliacoesNegativas || 0}</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
 
                         <TouchableOpacity 
-                            style={styles.botaoVoltarLista} 
+                            style={[styles.botaoVoltarLista, { backgroundColor: colors.primario }]} 
                             onPress={() => router.back() as any}
                         >
-                            <Text style={styles.textoBotaoVoltar}>Voltar para Lista</Text>
+                            <Text style={[styles.textoBotaoVoltar, { color: colors.textoPrimario }]}>Voltar para Lista</Text>
                         </TouchableOpacity>
                     </>
                 )}
@@ -116,29 +120,6 @@ export default function DetalhesOcorrenciaScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F5F5F5',
-    },
-    header: {
-        height: 60,
-        backgroundColor: '#C62828',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 16,
-    },
-    botaoVoltar: {
-        position: 'absolute',
-        left: 16,
-    },
-    textoVoltar: {
-        fontSize: 22,
-        color: '#FFFFFF',
-    },
-    tituloHeader: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        color: '#FFFFFF',
-        fontStyle: 'italic',
     },
     scroll: {
         padding: 16,
@@ -148,31 +129,25 @@ const styles = StyleSheet.create({
         fontSize: 20,
         fontWeight: 'bold',
         marginBottom: 16,
-        color: '#000000',
     },
     cardDetalhe: {
-        backgroundColor: '#FFFFFF',
         borderRadius: 12,
         padding: 20,
         marginBottom: 20,
         borderWidth: 1,
-        borderColor: '#DDDDDD',
     },
     label: {
         fontSize: 12,
-        color: '#777777',
         marginBottom: 2,
         fontWeight: 'bold',
     },
     valor: {
         fontSize: 15,
-        color: '#000000',
         marginBottom: 14,
     },
     boxFoto: {
         width: '100%',
         height: 180,
-        backgroundColor: '#E0E0E0',
         borderRadius: 8,
         justifyContent: 'center',
         alignItems: 'center',
@@ -180,7 +155,6 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
     textoFoto: {
-        color: '#777777',
         fontStyle: 'italic',
     },
     imagemPreview: {
@@ -197,36 +171,29 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         padding: 8,
         borderWidth: 1,
-        borderColor: '#DDD',
         borderRadius: 8,
         minWidth: 100,
-        backgroundColor: '#FAFAFA',
     },
     textoResolvido: {
         fontSize: 11,
-        color: '#008018',
         fontWeight: 'bold',
         marginTop: 2,
     },
     textoNaoResolvido: {
         fontSize: 11,
-        color: '#C62828',
         fontWeight: 'bold',
         marginTop: 2,
     },
     negrito: {
         fontWeight: 'bold',
-        color: '#000',
         marginTop: 2,
     },
     botaoVoltarLista: {
-        backgroundColor: '#C62828',
         borderRadius: 8,
         paddingVertical: 14,
         alignItems: 'center',
     },
     textoBotaoVoltar: {
-        color: '#FFFFFF',
         fontSize: 16,
         fontWeight: 'bold',
     },
