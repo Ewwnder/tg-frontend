@@ -2,12 +2,14 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { cadastrarUsuario } from '../services/usuarioService'
+import { cadastrarUsuario } from '../services/usuarioService';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import { useTheme } from '../context/ThemeContext';
 
 export default function CadastroScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
 
   const [cpf, setCpf] = useState('');
   const [cpfInvalido, setCpfInvalido] = useState(false);
@@ -56,7 +58,7 @@ export default function CadastroScreen() {
     return true;
   };
 
-  const mascaraCPF = (value:string) => {
+  const mascaraCPF = (value: string) => {
     return value
       .replace(/\D/g, '')
       .replace(/(\d{3})(\d)/, '$1.$2')
@@ -65,7 +67,7 @@ export default function CadastroScreen() {
       .substring(0, 14);
   };
 
-  const mascaraTelefone = (value:string) => {
+  const mascaraTelefone = (value: string) => {
     return value
       .replace(/\D/g, '')
       .replace(/(\d{2})(\d)/, '($1) $2')
@@ -73,7 +75,7 @@ export default function CadastroScreen() {
       .substring(0, 15);
   };
 
-  const handleCpfChange = (text:string) => {
+  const handleCpfChange = (text: string) => {
     setCpf(mascaraCPF(text));
     if (cpfInvalido) setCpfInvalido(false);
   };
@@ -118,50 +120,54 @@ export default function CadastroScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <Header />
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
-          <Text style={styles.titulo}>Cadastrar-se</Text>
+        <View style={[styles.card, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+          <Text style={[styles.titulo, { color: colors.textoPrincipal }]}>Cadastrar-se</Text>
 
           <View style={styles.grupoEntrada}>
-            <Text style={styles.label}>
-              CPF <Text style={styles.asterisco}>*</Text>
+            <Text style={[styles.label, { color: colors.textoPrincipal }]}>
+              CPF <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
             <TextInput 
-              style={[styles.entrada, cpfInvalido && styles.entradaErro]}
+              style={[
+                styles.entrada, 
+                { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda },
+                cpfInvalido && { borderColor: colors.erro }
+              ]}
               placeholder='000.000.000-00'
-              placeholderTextColor="#888"
+              placeholderTextColor={colors.textoSecundario}
               keyboardType='numeric'
               value={cpf}
               onChangeText={handleCpfChange}
               onBlur={handleCpfBlur}
               maxLength={14}
             />
-            {cpfInvalido && <Text style={styles.textoErro}>CPF inválido. Verifique os números.</Text>}
+            {cpfInvalido && <Text style={[styles.textoErro, { color: colors.erro }]}>CPF inválido. Verifique os números.</Text>}
           </View>
 
           <View style={styles.grupoEntrada}>
-            <Text style={styles.label}>
-              Nome <Text style={styles.asterisco}>*</Text>
+            <Text style={[styles.label, { color: colors.textoPrincipal }]}>
+              Nome <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
             <TextInput 
-              style={styles.entrada}
+              style={[styles.entrada, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
               placeholder='Informe seu nome'
-              placeholderTextColor="#888"
+              placeholderTextColor={colors.textoSecundario}
               value={nome}
               onChangeText={setNome}
             />
           </View>
 
           <View style={styles.grupoEntrada}>
-            <Text style={styles.label}>
-              Telefone <Text style={styles.asterisco}>*</Text>
+            <Text style={[styles.label, { color: colors.textoPrincipal }]}>
+              Telefone <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
             <TextInput 
-              style={styles.entrada}
+              style={[styles.entrada, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
               placeholder='(00) 00000-0000'
-              placeholderTextColor="#888"
+              placeholderTextColor={colors.textoSecundario}
               keyboardType='phone-pad'
               value={telefone}
               onChangeText={(text) => setTelefone(mascaraTelefone(text))}
@@ -170,30 +176,38 @@ export default function CadastroScreen() {
           </View>
 
           <View style={styles.grupoEntrada}>
-            <Text style={styles.label}>
-              E-mail <Text style={styles.asterisco}>*</Text>
+            <Text style={[styles.label, { color: colors.textoPrincipal }]}>
+              E-mail <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
             <TextInput 
-              style={[styles.entrada, email.length > 0 && !emailValido && styles.entradaErro]}
+              style={[
+                styles.entrada, 
+                { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda },
+                email.length > 0 && !emailValido && { borderColor: colors.erro }
+              ]}
               placeholder='Informe um email válido (example@gmail.com)'
-              placeholderTextColor="#888"
+              placeholderTextColor={colors.textoSecundario}
               keyboardType='email-address'
               autoCapitalize="none"
               value={email}
               onChangeText={setEmail}
             />
-            {email.length > 0 && !emailValido && (<Text style={styles.textoErro}>E-mail inválido. Deve conter o caractere @.</Text>)}
+            {email.length > 0 && !emailValido && (<Text style={[styles.textoErro, { color: colors.erro }]}>E-mail inválido. Deve conter o caractere @.</Text>)}
           </View>
 
           <View style={styles.grupoEntrada}>
-            <Text style={styles.label}>
-              Senha <Text style={styles.asterisco}>*</Text>
+            <Text style={[styles.label, { color: colors.textoPrincipal }]}>
+              Senha <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
-            <View style={[styles.containerSenha, senha.length > 0 && !senhaValida && styles.entradaErro]}>
+            <View style={[
+              styles.containerSenha, 
+              { backgroundColor: colors.superficie, borderColor: colors.borda },
+              senha.length > 0 && !senhaValida && { borderColor: colors.erro }
+            ]}>
               <TextInput 
-                style={styles.entradaSenha}
+                style={[styles.entradaSenha, { color: colors.textoPrincipal }]}
                 placeholder='Informe sua senha'
-                placeholderTextColor="#888"
+                placeholderTextColor={colors.textoSecundario}
                 secureTextEntry={!exibirSenha}
                 value={senha}
                 onChangeText={setSenha}
@@ -207,24 +221,28 @@ export default function CadastroScreen() {
             </View>
             {senha.length > 0 && !senhaValida && (
               <View style={styles.containerErrosSenha}>
-                {!temTamanho && <Text style={styles.textoErro}>Mínimo de 8 caracteres</Text>}
-                {!temMaiuscula && <Text style={styles.textoErro}>Mínimo de 1 letra maiúscula</Text>}
-                {!temMinuscula && <Text style={styles.textoErro}>Mínimo de 1 letra minúscula</Text>}
-                {!temNumero && <Text style={styles.textoErro}>Mínimo de 1 número</Text>}
-                {!temEspecial && <Text style={styles.textoErro}>Mínimo de 1 caractere especial</Text>}
+                {!temTamanho && <Text style={[styles.textoErro, { color: colors.erro }]}>Mínimo de 8 caracteres</Text>}
+                {!temMaiuscula && <Text style={[styles.textoErro, { color: colors.erro }]}>Mínimo de 1 letra maiúscula</Text>}
+                {!temMinuscula && <Text style={[styles.textoErro, { color: colors.erro }]}>Mínimo de 1 letra minúscula</Text>}
+                {!temNumero && <Text style={[styles.textoErro, { color: colors.erro }]}>Mínimo de 1 número</Text>}
+                {!temEspecial && <Text style={[styles.textoErro, { color: colors.erro }]}>Mínimo de 1 caractere especial</Text>}
               </View>
             )}
           </View>
 
           <View style={styles.grupoEntrada}>
-            <Text style={styles.label}>
-              Confirme sua senha <Text style={styles.asterisco}>*</Text>
+            <Text style={[styles.label, { color: colors.textoPrincipal }]}>
+              Confirme sua senha <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
-            <View style={[styles.containerSenha, confirmarSenha.length > 0 && senha !== confirmarSenha && styles.entradaErro]}>
+            <View style={[
+              styles.containerSenha, 
+              { backgroundColor: colors.superficie, borderColor: colors.borda },
+              confirmarSenha.length > 0 && senha !== confirmarSenha && { borderColor: colors.erro }
+            ]}>
               <TextInput 
-                style={styles.entradaSenha}
+                style={[styles.entradaSenha, { color: colors.textoPrincipal }]}
                 placeholder='Informe novamente a sua senha'
-                placeholderTextColor="#888"
+                placeholderTextColor={colors.textoSecundario}
                 secureTextEntry={!exibirConfirmarSenha}
                 value={confirmarSenha}
                 onChangeText={setConfirmarSenha}
@@ -237,28 +255,36 @@ export default function CadastroScreen() {
               </TouchableOpacity>
             </View>
             {confirmarSenha.length > 0 && senha !== confirmarSenha && (
-              <Text style={styles.textoErro}>As senhas não coincidem.</Text>
+              <Text style={[styles.textoErro, { color: colors.erro }]}>As senhas não coincidem.</Text>
             )}
           </View>
 
           <View style={styles.checkboxContainer}>
             <TouchableOpacity 
-              style={[styles.checkbox, aceitoTermos && styles.checkboxMarcada]} 
+              style={[
+                styles.checkbox, 
+                { backgroundColor: colors.superficie, borderColor: colors.borda },
+                aceitoTermos && { backgroundColor: colors.sucesso, borderColor: colors.sucesso }
+              ]} 
               onPress={() => setAceitoTermos(!aceitoTermos)}
             >
               {aceitoTermos && <Text style={styles.marcaCheckbox}>✓</Text>}
             </TouchableOpacity>
-            <Text style={styles.textoTermos}>
-              Você concorda com os <Text style={styles.negrito}>termos de uso da Avisa Aí?</Text>
+            <Text style={[styles.textoTermos, { color: colors.textoSecundario }]}>
+              Você concorda com os <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>termos de uso da Avisa Aí?</Text>
             </Text>
           </View>
 
           <TouchableOpacity 
-            style={[styles.botao, !formularioValido && styles.botaoDesabilitado]}
+            style={[
+              styles.botao, 
+              { backgroundColor: colors.primario },
+              !formularioValido && styles.botaoDesabilitado
+            ]}
             disabled={!formularioValido}
             onPress={handleCadastro}
           >
-            <Text style={styles.textoBotao}>Realizar Cadastro</Text>
+            <Text style={[styles.textoBotao, { color: colors.textoPrimario }]}>Realizar Cadastro</Text>
           </TouchableOpacity>
         </View>
         <Footer />
@@ -270,20 +296,17 @@ export default function CadastroScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
   },
   scroll: {
     paddingVertical: 20,
     flexGrow: 1,
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
   },
   card: {
-    backgroundColor: '#FFFFFF',
     marginHorizontal: 16,
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#333333',
     elevation: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -295,7 +318,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 16,
-    color: '#000000',
   },
   grupoEntrada: {
     marginBottom: 12,
@@ -303,31 +325,20 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#000000',
     marginBottom: 4,
   },
-  asterisco: {
-    color: '#D32F2F',
-  },
+  asterisco: {},
   entrada: {
     borderWidth: 1,
-    borderColor: '#333333',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    backgroundColor: '#FFFFFF',
-    color: '#000000',
-  },
-  entradaErro: {
-    borderColor: '#D32F2F',
-    borderWidth: 1.5,
   },
   containerErrosSenha: {
     marginTop: 4,
   },
   textoErro: {
-    color: '#D32F2F',
     fontSize: 11,
     marginTop: 4,
   },
@@ -335,16 +346,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#333333',
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
   },
   entradaSenha: {
     flex: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#000000',
   },
   botaoOlho: {
     paddingHorizontal: 12,
@@ -363,16 +371,10 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderWidth: 1,
-    borderColor: '#333333',
     borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
-    backgroundColor: '#FFFFFF',
-  },
-  checkboxMarcada: {
-    backgroundColor: '#008018',
-    borderColor: '#008018',
   },
   marcaCheckbox: {
     color: '#FFFFFF',
@@ -381,25 +383,21 @@ const styles = StyleSheet.create({
   },
   textoTermos: {
     fontSize: 11,
-    color: '#333333',
     flexShrink: 1,
   },
   negrito: {
     fontWeight: 'bold',
   },
   botao: {
-    backgroundColor: '#008018',
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
   },
   botaoDesabilitado: {
-    backgroundColor: '#A5D6A7',
-    opacity: 0.7,
+    opacity: 0.5,
   },
   textoBotao: {
-    color: '#FFFFFF',
     fontSize: 18,
     fontWeight: 'bold',
   },

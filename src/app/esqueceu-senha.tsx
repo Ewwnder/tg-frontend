@@ -12,9 +12,12 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 
 export default function EsqueceuSenhaScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+
   const [cpf, setCpf] = useState("");
   const [cpfInvalido, setCpfInvalido] = useState(false);
 
@@ -80,36 +83,44 @@ export default function EsqueceuSenhaScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <Header />
       <View style={styles.content}>
-        <View style={styles.card}>
-          <Text style={styles.titulo}>Esqueceu a senha?</Text>
+        <View style={[styles.card, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+          <Text style={[styles.titulo, { color: colors.textoPrincipal }]}>Esqueceu a senha?</Text>
 
           <View style={styles.grupoEntrada}>
-            <Text style={styles.label}>CPF</Text>
+            <Text style={[styles.label, { color: colors.textoPrincipal }]}>CPF</Text>
             <TextInput
-              style={[styles.entrada, cpfInvalido && styles.entradaErro]}
+              style={[
+                styles.entrada,
+                { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda },
+                cpfInvalido && { borderColor: colors.erro },
+              ]}
               placeholder="000.000.000-00"
-              placeholderTextColor="#888"
+              placeholderTextColor={colors.textoSecundario}
               keyboardType="numeric"
               maxLength={14}
               value={cpf}
               onChangeText={handleCpfChange}
             />
             {cpfInvalido && (
-              <Text style={styles.textoErro}>
+              <Text style={[styles.textoErro, { color: colors.erro }]}>
                 CPF Inválido. Verifique os números
               </Text>
             )}
           </View>
 
           <TouchableOpacity
-            style={[styles.botao, !cpfValido && styles.botaoDesabilitado]}
+            style={[
+              styles.botao,
+              { backgroundColor: colors.primario },
+              !cpfValido && { backgroundColor: colors.secundarioFundo, opacity: 0.6 },
+            ]}
             disabled={!cpfValido}
             onPress={handleRedefinir}
           >
-            <Text style={styles.textoBotao}>Redefinir a senha</Text>
+            <Text style={[styles.textoBotao, { color: colors.textoPrimario }]}>Redefinir a senha</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -121,7 +132,6 @@ export default function EsqueceuSenhaScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
   },
   content: {
     flex: 1,
@@ -129,11 +139,9 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   card: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 12,
     padding: 20,
     borderWidth: 1,
-    borderColor: "#333333",
     elevation: 4,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
@@ -145,7 +153,6 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     textAlign: "center",
     marginBottom: 20,
-    color: "#000000",
   },
   grupoEntrada: {
     marginBottom: 20,
@@ -153,40 +160,25 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#000000",
     marginBottom: 6,
   },
   entrada: {
     borderWidth: 1,
-    borderColor: "#333333",
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-    backgroundColor: "#FFFFFF",
-    color: "#000000",
-  },
-  entradaErro: {
-    borderColor: "#D32F2F",
-    borderWidth: 1.5,
   },
   textoErro: {
-    color: "#D32F2F",
     fontSize: 11,
     marginTop: 4,
   },
   botao: {
-    backgroundColor: "#008018",
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: "center",
   },
-  botaoDesabilitado: {
-    backgroundColor: "#A5D6A7",
-    opacity: 0.7,
-  },
   textoBotao: {
-    color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "bold",
   },

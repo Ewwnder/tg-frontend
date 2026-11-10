@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../context/ThemeContext'; // Ajuste o caminho se necessário
+import { useTheme } from '../context/ThemeContext';
 
 export default function Footer() {
   const { colors } = useTheme();
