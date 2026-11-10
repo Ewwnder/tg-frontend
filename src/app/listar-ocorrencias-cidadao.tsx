@@ -7,7 +7,6 @@ import {
   Alert,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -16,8 +15,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { listarCategorias } from "../services/categoriaService";
 import { listarOcorrencias } from "../services/ocorrenciaService";
+import HeaderComLogout from "@/components/HeaderComLogout";
+import { useTheme } from "../context/ThemeContext";
 
-// Ajuste os campos conforme o DTO do backend
 interface Ocorrencia {
   codigoOcorrencia: string;
   categoriaNome: string;
@@ -33,6 +33,7 @@ interface Categoria {
 
 export default function ListarOcorrenciasScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
 
   const [lista, setLista] = useState<Ocorrencia[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -47,7 +48,6 @@ export default function ListarOcorrenciasScreen() {
   const [feitosPorMim, setFeitosPorMim] = useState(false);
   const [mostrarFiltros, setMostrarFiltros] = useState(false);
 
-  // Navega para a tela de detalhes conforme o perfil
   const abrirDetalhesOcorrencia = async (id: string) => {
     try {
       const storedRole = await AsyncStorage.getItem("@avisa_ai_role");
@@ -66,15 +66,13 @@ export default function ListarOcorrenciasScreen() {
     }
   };
 
-  // Carrega as categorias disponíveis
   useEffect(() => {
     let ativo = true;
 
     const carregarCategorias = async () => {
       try {
         const resposta = await listarCategorias();
-
-        const categoriasAtivas = resposta.filter((cat) => cat.status === true);
+        const categoriasAtivas = resposta.filter((cat: any) => cat.status === true);
 
         if (ativo) {
           setCategorias(categoriasAtivas);
@@ -93,8 +91,6 @@ export default function ListarOcorrenciasScreen() {
     };
   }, []);
 
-  // Atualiza a listagem ao voltar para a tela,
-  // trocar de página ou alterar filtros.
   useFocusEffect(
     useCallback(() => {
       let ativo = true;
@@ -180,149 +176,121 @@ export default function ListarOcorrenciasScreen() {
   const corStatus = (valor: string) => {
     switch (valor?.toUpperCase()) {
       case "PENDENTE":
-        return "#C62828";
+        return colors.erro;
       case "EM_ANDAMENTO":
-        return "#E6A700";
+        return colors.alerta;
       case "CONCLUIDA":
       case "CONCLUIDO":
       case "RESOLVIDA":
-        return "#008018";
+        return colors.sucesso;
       default:
-        return "#666666";
+        return colors.textoSecundario;
     }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Cabeçalho */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.botaoVoltar}
-        >
-          <Text style={styles.textoVoltar}>⏻</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.tituloHeader}>Avisa Aí</Text>
-      </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
+      <HeaderComLogout />
 
       <ScrollView
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.tituloSecao}>Lista de Ocorrências</Text>
+        <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>Lista de Ocorrências</Text>
 
-        {/* Botão de filtros */}
         <TouchableOpacity
-          style={styles.botaoFiltro}
+          style={[styles.botaoFiltro, { backgroundColor: colors.superficie, borderColor: colors.borda }]}
           onPress={() => setMostrarFiltros(!mostrarFiltros)}
         >
-          <Text style={styles.textoFiltro}>
+          <Text style={[styles.textoFiltro, { color: colors.textoPrincipal }]}>
             ⚙️ Filtros {mostrarFiltros ? "▲" : "▼"}
           </Text>
         </TouchableOpacity>
 
-        {/* Painel de filtros */}
         {mostrarFiltros && (
-          <View style={styles.containerFiltros}>
-            <Text style={styles.labelFiltro}>Status</Text>
+          <View style={[styles.containerFiltros, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+            <Text style={[styles.labelFiltro, { color: colors.textoPrincipal }]}>Status</Text>
 
-            <View style={styles.pickerContainer}>
+            <View style={[styles.pickerContainer, { borderColor: colors.borda, backgroundColor: colors.superficie }]}>
               <Picker
                 selectedValue={status}
                 onValueChange={(valor) => {
                   setStatus(valor);
                   setPagina(0);
                 }}
+                style={{ color: colors.textoPrincipal }}
+                dropdownIconColor={colors.textoPrincipal}
               >
-                <Picker.Item label="Todos" value="" />
-                <Picker.Item label="Pendente" value="PENDENTE" />
-                <Picker.Item label="Em andamento" value="EM_ANDAMENTO" />
-                <Picker.Item label="Concluída" value="CONCLUIDA" />
+                <Picker.Item label="Todos" value="" color={colors.textoPrincipal} />
+                <Picker.Item label="Pendente" value="PENDENTE" color={colors.textoPrincipal} />
+                <Picker.Item label="Em andamento" value="EM_ANDAMENTO" color={colors.textoPrincipal} />
+                <Picker.Item label="Concluída" value="CONCLUIDA" color={colors.textoPrincipal} />
               </Picker>
             </View>
 
-            <Text style={styles.labelFiltro}>Categoria da ocorrência</Text>
+            <Text style={[styles.labelFiltro, { color: colors.textoPrincipal }]}>Categoria da ocorrência</Text>
 
-            <View style={styles.pickerContainer}>
+            <View style={[styles.pickerContainer, { borderColor: colors.borda, backgroundColor: colors.superficie }]}>
               <Picker
                 selectedValue={categoria}
                 onValueChange={(valor) => {
                   setCategoria(valor);
                   setPagina(0);
                 }}
+                style={{ color: colors.textoPrincipal }}
+                dropdownIconColor={colors.textoPrincipal}
               >
-                <Picker.Item label="Todas" value="" />
-
+                <Picker.Item label="Todas" value="" color={colors.textoPrincipal} />
                 {categorias.map((cat) => (
-                  <Picker.Item key={cat.id} label={cat.nome} value={cat.nome} />
+                  <Picker.Item key={cat.id} label={cat.nome} value={cat.nome} color={colors.textoPrincipal} />
                 ))}
               </Picker>
             </View>
 
-            <View style={styles.linhaSwitch}>
-              <Text style={styles.labelFiltro}>Apenas minhas ocorrências</Text>
-
-              <Switch
-                value={feitosPorMim}
-                onValueChange={(valor) => {
-                  setFeitosPorMim(valor);
-                  setPagina(0);
-                }}
-                trackColor={{
-                  false: "#CCCCCC",
-                  true: "#81C784",
-                }}
-                thumbColor={feitosPorMim ? "#008018" : "#F4F3F4"}
-              />
-            </View>
-
             <TouchableOpacity
-              style={styles.botaoLimpar}
+              style={[styles.botaoLimpar, { borderColor: colors.erro }]}
               onPress={limparFiltros}
             >
-              <Text style={styles.textoLimpar}>Limpar filtros</Text>
+              <Text style={[styles.textoLimpar, { color: colors.erro }]}>Limpar filtros</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        {/* Quantidade de resultados */}
         {!carregando && (
-          <Text style={styles.totalOcorrencias}>
+          <Text style={[styles.totalOcorrencias, { color: colors.textoSecundario }]}>
             {totalElementos} ocorrência(s) encontrada(s)
           </Text>
         )}
 
-        {/* Listagem */}
         {carregando ? (
           <View style={styles.carregamento}>
-            <ActivityIndicator size="large" color="#C62828" />
-            <Text style={styles.textoCarregando}>
+            <ActivityIndicator size="large" color={colors.primario} />
+            <Text style={[styles.textoCarregando, { color: colors.textoSecundario }]}>
               Carregando ocorrências...
             </Text>
           </View>
         ) : lista.length === 0 ? (
-          <Text style={styles.mensagemVazia}>
+          <Text style={[styles.mensagemVazia, { color: colors.textoSecundario }]}>
             Nenhuma ocorrência encontrada.
           </Text>
         ) : (
           lista.map((item) => (
             <TouchableOpacity
               key={item.codigoOcorrencia}
-              style={styles.cardOcorrencia}
+              style={[styles.cardOcorrencia, { backgroundColor: colors.superficie, borderColor: colors.borda }]}
               onPress={() => abrirDetalhesOcorrencia(item.codigoOcorrencia)}
             >
               <View style={styles.cardConteudo}>
                 <View style={styles.cardInformacoes}>
-                  <Text style={styles.tituloCard}>
+                  <Text style={[styles.tituloCard, { color: colors.textoPrincipal }]}>
                     {item.categoriaNome || "Ocorrência"}
                   </Text>
 
-                  <Text style={styles.textoCard}>
+                  <Text style={[styles.textoCard, { color: colors.textoSecundario }]}>
                     {item.nomeRua || "Endereço não informado"}
                   </Text>
 
-                  <Text style={styles.textoCard}>
+                  <Text style={[styles.textoCard, { color: colors.textoSecundario }]}>
                     {formatarData(item.dataOcorrencia)}
                   </Text>
                 </View>
@@ -353,7 +321,6 @@ export default function ListarOcorrenciasScreen() {
           ))
         )}
 
-        {/* Paginação */}
         {!carregando && totalPaginas > 0 && (
           <View style={styles.paginacao}>
             <TouchableOpacity
@@ -361,13 +328,14 @@ export default function ListarOcorrenciasScreen() {
               onPress={() => setPagina((p) => Math.max(0, p - 1))}
               style={[
                 styles.botaoPagina,
-                pagina === 0 && styles.botaoDesabilitado,
+                { backgroundColor: colors.primario },
+                pagina === 0 && { backgroundColor: colors.secundarioFundo, opacity: 0.5 },
               ]}
             >
-              <Text style={styles.textoPagina}>◀ Anterior</Text>
+              <Text style={[styles.textoPagina, { color: colors.textoPrimario }]}>◀ Anterior</Text>
             </TouchableOpacity>
 
-            <Text style={styles.indicadorPagina}>
+            <Text style={[styles.indicadorPagina, { color: colors.textoPrincipal }]}>
               {pagina + 1} de {totalPaginas}
             </Text>
 
@@ -378,23 +346,23 @@ export default function ListarOcorrenciasScreen() {
               }
               style={[
                 styles.botaoPagina,
-                pagina >= totalPaginas - 1 && styles.botaoDesabilitado,
+                { backgroundColor: colors.primario },
+                pagina >= totalPaginas - 1 && { backgroundColor: colors.secundarioFundo, opacity: 0.5 },
               ]}
             >
-              <Text style={styles.textoPagina}>Próxima ▶</Text>
+              <Text style={[styles.textoPagina, { color: colors.textoPrimario }]}>Próxima ▶</Text>
             </TouchableOpacity>
           </View>
         )}
       </ScrollView>
 
-      {/* Rodapé */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { backgroundColor: colors.superficie, borderTopColor: colors.borda }]}>
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/perfil" as any)}
         >
           <Text style={styles.iconeFooter}>👤</Text>
-          <Text style={styles.labelFooter}>Meu perfil</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Meu perfil</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -402,7 +370,7 @@ export default function ListarOcorrenciasScreen() {
           onPress={() => router.push("/tela-geral" as any)}
         >
           <Text style={styles.iconeFooter}>🗺️</Text>
-          <Text style={styles.labelFooter}>Mapa</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Mapa</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -410,7 +378,7 @@ export default function ListarOcorrenciasScreen() {
           onPress={() => router.push("/notificacoes" as any)}
         >
           <Text style={styles.iconeFooter}>🔔</Text>
-          <Text style={styles.labelFooter}>Notificações</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Notificações</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -420,29 +388,6 @@ export default function ListarOcorrenciasScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
-  },
-  header: {
-    height: 60,
-    backgroundColor: "#C62828",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  botaoVoltar: {
-    position: "absolute",
-    left: 16,
-  },
-  textoVoltar: {
-    fontSize: 22,
-    color: "#FFFFFF",
-  },
-  tituloHeader: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#FFFFFF",
-    fontStyle: "italic",
   },
   scroll: {
     padding: 16,
@@ -452,12 +397,9 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "bold",
     marginBottom: 16,
-    color: "#000000",
   },
   botaoFiltro: {
-    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#DDDDDD",
     borderRadius: 8,
     padding: 12,
     marginBottom: 12,
@@ -465,50 +407,36 @@ const styles = StyleSheet.create({
   textoFiltro: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#333333",
   },
   containerFiltros: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#DDDDDD",
     padding: 12,
     marginBottom: 16,
   },
   labelFiltro: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#333333",
     marginBottom: 6,
   },
   pickerContainer: {
     borderWidth: 1,
-    borderColor: "#DDDDDD",
     borderRadius: 8,
     marginBottom: 14,
     overflow: "hidden",
   },
-  linhaSwitch: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginVertical: 12,
-  },
   botaoLimpar: {
     borderWidth: 1,
-    borderColor: "#C62828",
     borderRadius: 8,
     padding: 10,
     alignItems: "center",
     marginTop: 8,
   },
   textoLimpar: {
-    color: "#C62828",
     fontWeight: "bold",
   },
   totalOcorrencias: {
     fontSize: 12,
-    color: "#666666",
     marginBottom: 12,
   },
   carregamento: {
@@ -517,21 +445,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   textoCarregando: {
-    color: "#666666",
     fontSize: 14,
   },
   mensagemVazia: {
     textAlign: "center",
-    color: "#666666",
     marginVertical: 30,
   },
   cardOcorrencia: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 8,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#DDDDDD",
   },
   cardConteudo: {
     flexDirection: "row",
@@ -545,12 +469,10 @@ const styles = StyleSheet.create({
   tituloCard: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#000000",
     marginBottom: 4,
   },
   textoCard: {
     fontSize: 14,
-    color: "#666666",
     marginBottom: 8,
   },
   areaStatus: {
@@ -576,32 +498,24 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   botaoPagina: {
-    backgroundColor: "#C62828",
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 8,
   },
-  botaoDesabilitado: {
-    backgroundColor: "#CCCCCC",
-  },
   textoPagina: {
-    color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "bold",
   },
   indicadorPagina: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#333333",
   },
   footer: {
     height: 60,
-    backgroundColor: "#FFFFFF",
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
     borderTopWidth: 1,
-    borderColor: "#DDDDDD",
   },
   itemFooter: {
     alignItems: "center",
@@ -611,7 +525,6 @@ const styles = StyleSheet.create({
   },
   labelFooter: {
     fontSize: 11,
-    color: "#000000",
     marginTop: 2,
   },
 });

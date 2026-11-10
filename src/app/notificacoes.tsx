@@ -1,19 +1,22 @@
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { listarNotificacoes, marcarNotificacaoComoLida, NotificacaoResponse } from "../services/notificacaoService";
-import Header from "@/components/Header";
+import HeaderComLogout from "@/components/HeaderComLogout";
+import { useTheme } from "../context/ThemeContext";
 
 export default function NotificacoesScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+
   const [notificacoes, setNotificacoes] = useState<NotificacaoResponse[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -58,19 +61,18 @@ export default function NotificacoesScreen() {
   const naoVistas = notificacoes.filter((n) => !n.lida);
 
   return (
-    <SafeAreaView style={styles.container}>
-      
-      <Header />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
+      <HeaderComLogout />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.tituloContainer}>
           <Text style={styles.iconeNotificacaoTitulo}>🔔</Text>
-          <Text style={styles.tituloSecao}>Notificações</Text>
+          <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>Notificações</Text>
         </View>
 
-        <Text style={styles.subtituloNotificacoes}>
+        <Text style={[styles.subtituloNotificacoes, { color: colors.textoSecundario }]}>
           Você possui{" "}
-          <Text style={styles.negrito}>
+          <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>
             {naoVistas.length}{" "}
             {naoVistas.length === 1
               ? "notificação não vista"
@@ -79,22 +81,25 @@ export default function NotificacoesScreen() {
         </Text>
 
         {loading ? (
-          <ActivityIndicator size="large" color="#C62828" style={{ marginTop: 20 }} />
+          <ActivityIndicator size="large" color={colors.primario} style={{ marginTop: 20 }} />
         ) : (
           naoVistas.map((item) => (
-            <View key={item.id} style={styles.cardNotificacao}>
+            <View 
+              key={item.id} 
+              style={[styles.cardNotificacao, { backgroundColor: colors.superficie, borderColor: colors.borda }]}
+            >
               <TouchableOpacity
                 style={styles.botaoFechar}
                 onPress={() => lidarComMarcarComoLida(item.id)}
               >
-                <Text style={styles.textoFechar}>✕</Text>
+                <Text style={[styles.textoFechar, { color: colors.textoSecundario }]}>✕</Text>
               </TouchableOpacity>
 
-              <Text style={styles.textoNotificacao}>
+              <Text style={[styles.textoNotificacao, { color: colors.textoPrincipal }]}>
                 {item.mensagem.includes("EM ANDAMENTO") ? (
                   <>
                     Sua ocorrência <Text style={styles.negrito}>#{item.ocorrenciaId}</Text> teve o status atualizado para{" "}
-                    <Text style={styles.statusEmAndamento}>EM ANDAMENTO</Text>
+                    <Text style={[styles.statusEmAndamento, { color: colors.alerta }]}>EM ANDAMENTO</Text>
                   </>
                 ) : (
                   item.mensagem
@@ -105,13 +110,13 @@ export default function NotificacoesScreen() {
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { backgroundColor: colors.superficie, borderTopColor: colors.borda }]}>
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/perfil" as any)}
         >
           <Text style={styles.iconeFooter}>👤</Text>
-          <Text style={styles.labelFooter}>Meu perfil</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Meu perfil</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -119,19 +124,19 @@ export default function NotificacoesScreen() {
           onPress={() => router.push("/listar-ocorrencias-cidadao" as any)}
         >
           <Text style={styles.iconeFooter}>📑</Text>
-          <Text style={styles.labelFooter}>Ocorrências</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Ocorrências</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.itemFooter}>
           <View>
             <Text style={styles.iconeFooter}>🔔</Text>
             {naoVistas.length > 0 && (
-              <View style={styles.badge}>
+              <View style={[styles.badge, { backgroundColor: colors.sucesso }]}>
                 <Text style={styles.textoBadge}>{naoVistas.length}</Text>
               </View>
             )}
           </View>
-          <Text style={[styles.labelFooter, styles.ativoFooter]}>
+          <Text style={[styles.labelFooter, styles.ativoFooter, { color: colors.primario }]}>
             Notificações
           </Text>
         </TouchableOpacity>
@@ -143,29 +148,6 @@ export default function NotificacoesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  header: {
-    height: 60,
-    backgroundColor: "#B1282B",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  botaoVoltar: {
-    position: "absolute",
-    left: 16,
-  },
-  textoVoltar: {
-    fontSize: 22,
-    color: "#FFFFFF",
-  },
-  tituloHeader: {
-    fontSize: 26,
-    fontWeight: "900",
-    color: "#000000",
-    fontStyle: "italic",
   },
   scroll: {
     padding: 20,
@@ -182,24 +164,20 @@ const styles = StyleSheet.create({
   tituloSecao: {
     fontSize: 26,
     fontWeight: "bold",
-    color: "#000000",
   },
   subtituloNotificacoes: {
     fontSize: 16,
-    color: "#000000",
     marginBottom: 16,
   },
   negrito: {
     fontWeight: "bold",
   },
   cardNotificacao: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#333333",
     position: "relative",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },
@@ -216,26 +194,21 @@ const styles = StyleSheet.create({
   },
   textoFechar: {
     fontSize: 14,
-    color: "#333333",
   },
   textoNotificacao: {
     fontSize: 14,
-    color: "#000000",
     lineHeight: 20,
     paddingRight: 16,
   },
   statusEmAndamento: {
-    color: "#E5A100",
     fontWeight: "bold",
   },
   footer: {
     height: 65,
-    backgroundColor: "#FFFFFF",
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
     borderTopWidth: 1,
-    borderColor: "#000000",
   },
   itemFooter: {
     alignItems: "center",
@@ -246,17 +219,15 @@ const styles = StyleSheet.create({
   labelFooter: {
     fontSize: 12,
     fontWeight: "bold",
-    color: "#000000",
     marginTop: 2,
   },
   ativoFooter: {
-    color: "#000000",
+    fontWeight: "bold",
   },
   badge: {
     position: "absolute",
     top: -2,
     right: -10,
-    backgroundColor: "#00840D",
     borderRadius: 10,
     width: 18,
     height: 18,

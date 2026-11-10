@@ -3,9 +3,12 @@ import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { atualizarUsuario, buscarDadosPerfil } from "../services/usuarioService";
+import HeaderComLogout from "@/components/HeaderComLogout";
+import { useTheme } from "../context/ThemeContext";
 
 export default function ModificacaoDadosScreen() {
     const router = useRouter();
+    const { colors } = useTheme();
     
     const [id, setId] = useState('');
     const [cpf, setCpf] = useState('');
@@ -63,73 +66,76 @@ export default function ModificacaoDadosScreen() {
 
     if (carregando) {
         return (
-            <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-                <Text style={{ fontSize: 16, color: '#333' }}>Carregando dados...</Text>
+            <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo, justifyContent: 'center', alignItems: 'center' }]}>
+                <Text style={{ fontSize: 16, color: colors.textoPrincipal }}>Carregando dados...</Text>
             </SafeAreaView>
         );
     }
 
     return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back() as any} style={styles.botaoVoltar}>
-                    <Text style={styles.textoVoltar}>⏻</Text>
-                </TouchableOpacity>
-                <Text style={styles.tituloHeader}>Avisa Aí</Text>
-            </View>
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
+            <HeaderComLogout />
 
             <ScrollView contentContainerStyle={styles.scroll}>
-                <Text style={styles.tituloSecao}>Modificar Dados</Text>
+                <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>Modificar Dados</Text>
 
-                <View style={styles.formContainer}>
-                    <Text style={styles.label}>CPF (Não pode ser alterado):</Text>
+                <View style={[styles.formContainer, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+                    <Text style={[styles.label, { color: colors.textoPrincipal }]}>CPF (Não pode ser alterado):</Text>
                     <TextInput 
-                        style={[styles.input, styles.inputDesativado]} 
+                        style={[
+                            styles.input, 
+                            { backgroundColor: colors.secundarioFundo, color: colors.textoSecundario, borderColor: colors.borda }
+                        ]} 
                         value={cpf} 
                         editable={false} 
                     />
 
-                    <Text style={styles.label}>Nome:</Text>
+                    <Text style={[styles.label, { color: colors.textoPrincipal }]}>Nome:</Text>
                     <TextInput 
-                        style={styles.input} 
+                        style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]} 
                         value={nome} 
                         onChangeText={setNome} 
+                        placeholderTextColor={colors.textoSecundario}
                     />
 
-                    <Text style={styles.label}>E-mail:</Text>
+                    <Text style={[styles.label, { color: colors.textoPrincipal }]}>E-mail:</Text>
                     <TextInput 
-                        style={styles.input} 
+                        style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]} 
                         value={email} 
                         onChangeText={setEmail} 
                         keyboardType="email-address"
                         autoCapitalize="none"
+                        placeholderTextColor={colors.textoSecundario}
                     />
 
-                    <Text style={styles.label}>Telefone:</Text>
+                    <Text style={[styles.label, { color: colors.textoPrincipal }]}>Telefone:</Text>
                     <TextInput 
-                        style={styles.input} 
+                        style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]} 
                         value={telefone} 
                         onChangeText={setTelefone} 
                         keyboardType="phone-pad"
+                        placeholderTextColor={colors.textoSecundario}
                     />
 
-                    <Text style={styles.label}>Senha Atual (Obrigatório para confirmar):</Text>
+                    <Text style={[styles.label, { color: colors.textoPrincipal }]}>Senha Atual (Obrigatório para confirmar):</Text>
                     <TextInput 
-                        style={styles.input} 
+                        style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]} 
                         value={senha} 
                         onChangeText={setSenha} 
                         placeholder="Digite sua senha atual"
-                        placeholderTextColor="#888"
+                        placeholderTextColor={colors.textoSecundario}
                         secureTextEntry={true}
                     />
                 </View>
 
                 <TouchableOpacity 
-                    style={[styles.botaoSalvar, salvando && { opacity: 0.7 }]} 
+                    style={[styles.botaoSalvar, { backgroundColor: colors.primario }, salvando && { opacity: 0.7 }]} 
                     disabled={salvando}
                     onPress={handleSalvar}
                 >
-                    <Text style={styles.textoBotaoSalvar}>{salvando ? 'Salvando...' : 'Salvar Alterações'}</Text>
+                    <Text style={[styles.textoBotaoSalvar, { color: colors.textoPrimario }]}>
+                        {salvando ? 'Salvando...' : 'Salvar Alterações'}
+                    </Text>
                 </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>
@@ -139,29 +145,6 @@ export default function ModificacaoDadosScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F5F5F5',
-    },
-    header: {
-        height: 60,
-        backgroundColor: '#C62828',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 16,
-    },
-    botaoVoltar: {
-        position: 'absolute',
-        left: 16,
-    },
-    textoVoltar: {
-        fontSize: 22,
-        color: '#FFFFFF',
-    },
-    tituloHeader: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        color: '#FFFFFF',
-        fontStyle: 'italic',
     },
     scroll: {
         padding: 16,
@@ -171,45 +154,32 @@ const styles = StyleSheet.create({
         fontSize: 20,
         fontWeight: 'bold',
         marginBottom: 16,
-        color: '#000000',
     },
     formContainer: {
-        backgroundColor: '#FFFFFF',
         borderRadius: 12,
         padding: 20,
         marginBottom: 20,
         borderWidth: 1,
-        borderColor: '#DDDDDD',
     },
     label: {
         fontSize: 14,
         fontWeight: 'bold',
-        color: '#000000',
         marginBottom: 6,
     },
     input: {
         borderWidth: 1,
-        borderColor: '#777777',
         borderRadius: 8,
         paddingHorizontal: 12,
         paddingVertical: 10,
-        backgroundColor: '#FFFFFF',
         marginBottom: 14,
         fontSize: 14,
-        color: '#000000',
-    },
-    inputDesativado: {
-        backgroundColor: '#EFEFEF',
-        color: '#666666',
     },
     botaoSalvar: {
-        backgroundColor: '#008018',
         borderRadius: 8,
         paddingVertical: 14,
         alignItems: 'center',
     },
     textoBotaoSalvar: {
-        color: '#FFFFFF',
         fontSize: 16,
         fontWeight: 'bold',
     },
