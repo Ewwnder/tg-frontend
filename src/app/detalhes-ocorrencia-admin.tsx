@@ -14,9 +14,12 @@ import {
   atualizarStatusOcorrencia,
   buscarOcorrenciaPorId,
 } from "../services/ocorrenciaService";
+import HeaderComLogout from "@/components/HeaderComLogout";
+import { useTheme } from "../context/ThemeContext";
 
 export default function DetalhesOcorrenciaAdminScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
   const params = useLocalSearchParams();
   const ocorrenciaId = (params.id as string) || "1";
 
@@ -49,81 +52,74 @@ export default function DetalhesOcorrenciaAdminScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back() as any}
-          style={styles.botaoVoltar}
-        >
-          <Text style={styles.textoVoltar}>⏻</Text>
-        </TouchableOpacity>
-        <Text style={styles.tituloHeader}>Avisa Aí</Text>
-      </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
+      <HeaderComLogout />
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.tituloSecao}>ℹ️ Detalhes da Ocorrência</Text>
+        <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>ℹ️ Detalhes da Ocorrência</Text>
 
-        <View style={styles.card}>
-          <Text style={styles.textoInfo}>
-            <Text style={styles.negrito}>Código:</Text> #
+        <View style={[styles.card, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+          <Text style={[styles.textoInfo, { color: colors.textoSecundario }]}>
+            <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Código:</Text> #
             {ocorrencia?.id?.substring(0, 5) || "01246"}{" "}
-            <Text style={styles.negrito}>Categoria:</Text>{" "}
+            <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Categoria:</Text>{" "}
             {ocorrencia?.categoriaNome || "Buraco"}
           </Text>
-          <Text style={styles.textoInfo}>
-            <Text style={styles.negrito}>Data de Envio:</Text>{" "}
+          <Text style={[styles.textoInfo, { color: colors.textoSecundario }]}>
+            <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Data de Envio:</Text>{" "}
             {ocorrencia?.dataOcorrencia || "11/04/2025, 11:39"}
           </Text>
 
-          <View style={styles.pickerContainer}>
+          <View style={[styles.pickerContainer, { backgroundColor: colors.secundarioFundo, borderColor: colors.borda }]}>
             <Picker
               selectedValue={ocorrencia?.statusOcorrencia || "PENDENTE"}
-              style={{ height: 40, width: 170 }}
+              style={{ height: 40, width: 180, color: colors.textoPrincipal }}
+              dropdownIconColor={colors.textoPrincipal}
               onValueChange={(itemValue) => handleAtualizarStatus(itemValue)}
             >
-              <Picker.Item label="Pendente" value="PENDENTE" />
-              <Picker.Item label="Em Andamento" value="EM_ANDAMENTO" />
-              <Picker.Item label="Concluído" value="CONCLUIDO" />
-              <Picker.Item label="Arquivado" value="ARQUIVADO" />
+              <Picker.Item label="Pendente" value="PENDENTE" color={colors.textoPrincipal} />
+              <Picker.Item label="Em Andamento" value="EM_ANDAMENTO" color={colors.textoPrincipal} />
+              <Picker.Item label="Concluído" value="CONCLUIDO" color={colors.textoPrincipal} />
+              <Picker.Item label="Arquivado" value="ARQUIVADO" color={colors.textoPrincipal} />
             </Picker>
           </View>
 
-          <Text style={styles.textoInfo}>
-            <Text style={styles.negrito}>Rua:</Text>{" "}
+          <Text style={[styles.textoInfo, { color: colors.textoSecundario, marginTop: 10 }]}>
+            <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Rua:</Text>{" "}
             {ocorrencia?.localizacao?.logradouro || "Avenida Tiradentes"}
           </Text>
-          <Text style={styles.textoInfo}>
-            <Text style={styles.negrito}>Latitude:</Text>{" "}
+          <Text style={[styles.textoInfo, { color: colors.textoSecundario }]}>
+            <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Latitude:</Text>{" "}
             {ocorrencia?.localizacao?.latitude || "-23.290938"}{" "}
-            <Text style={styles.negrito}>Longitude:</Text>{" "}
+            <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Longitude:</Text>{" "}
             {ocorrencia?.localizacao?.longitude || "-47.298299"}
           </Text>
 
-          <Text style={styles.labelFoto}>Foto da Ocorrência:</Text>
-          <View style={styles.boxFoto}>
+          <Text style={[styles.labelFoto, { color: colors.textoPrincipal }]}>Foto da Ocorrência:</Text>
+          <View style={[styles.boxFoto, { backgroundColor: colors.secundarioFundo }]}>
             {ocorrencia?.urlFoto ? (
               <Image
                 source={{ uri: ocorrencia.urlFoto }}
                 style={styles.imagemPreview}
               />
             ) : (
-              <Text style={styles.textoFoto}>[Sem imagem]</Text>
+              <Text style={[styles.textoFoto, { color: colors.textoSecundario }]}>[Sem imagem]</Text>
             )}
           </View>
 
-          <Text style={styles.labelAvaliacoes}>Avaliações dos cidadãos</Text>
+          <Text style={[styles.labelAvaliacoes, { color: colors.textoPrincipal }]}>Avaliações dos cidadãos</Text>
           <View style={styles.avaliacoesContainer}>
             <View style={styles.avaliacaoBox}>
               <Text>👍</Text>
-              <Text style={styles.textoResolvido}>Resolvido</Text>
-              <Text style={styles.negrito}>
+              <Text style={[styles.textoResolvido, { color: colors.sucesso }]}>Resolvido</Text>
+              <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>
                 {ocorrencia?.avaliacoesPositivas || 2}
               </Text>
             </View>
             <View style={styles.avaliacaoBox}>
               <Text>👎</Text>
-              <Text style={styles.textoNaoResolvido}>Ainda não</Text>
-              <Text style={styles.negrito}>
+              <Text style={[styles.textoNaoResolvido, { color: colors.erro }]}>Ainda não</Text>
+              <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>
                 {ocorrencia?.avaliacoesNegativas || 327}
               </Text>
             </View>
@@ -131,27 +127,27 @@ export default function DetalhesOcorrenciaAdminScreen() {
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { backgroundColor: colors.superficie, borderTopColor: colors.borda }]}>
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/perfil" as any)}
         >
           <Text style={styles.iconeFooter}>👤</Text>
-          <Text style={styles.labelFooter}>Meu perfil</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Meu perfil</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/listar-ocorrencias-cidadao" as any)}
         >
           <Text style={styles.iconeFooter}>📋</Text>
-          <Text style={styles.labelFooter}>Ocorrências</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Ocorrências</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/listar-categorias-admin" as any)}
         >
           <Text style={styles.iconeFooter}>🗂️</Text>
-          <Text style={[styles.labelFooter, styles.ativoFooter]}>
+          <Text style={[styles.labelFooter, styles.ativoFooter, { color: colors.primario }]}>
             Categorias
           </Text>
         </TouchableOpacity>
@@ -163,29 +159,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
-  },
-  header: {
-    height: 60,
-    backgroundColor: "#C62828",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  botaoVoltar: {
-    position: "absolute",
-    left: 16,
-  },
-  textoVoltar: {
-    fontSize: 22,
-    color: "#FFFFFF",
-  },
-  tituloHeader: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#FFFFFF",
-    fontStyle: "italic",
   },
   scroll: {
     padding: 16,
@@ -195,76 +168,38 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "bold",
     marginBottom: 12,
-    color: "#000000",
   },
   card: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#DDDDDD",
   },
   textoInfo: {
     fontSize: 13,
-    color: "#333333",
     marginBottom: 6,
   },
   negrito: {
     fontWeight: "bold",
-    color: "#000000",
-  },
-  statusContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 6,
-  },
-  bolaStatusVermelha: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: "#C62828",
-    marginLeft: 6,
-    marginRight: 4,
-  },
-  textoPendente: {
-    color: "#C62828",
-    fontWeight: "bold",
-    fontSize: 13,
-    flex: 1,
-  },
-  botaoAtualizarPequeno: {
-    backgroundColor: "#FFC107",
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  textoBotaoAtualizar: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: "#000000",
   },
   labelFoto: {
     fontWeight: "bold",
-    color: "#000000",
     marginTop: 10,
   },
   boxFoto: {
     width: "100%",
     height: 140,
-    backgroundColor: "#E0E0E0",
     borderRadius: 8,
     justifyContent: "center",
     alignItems: "center",
     marginTop: 6,
+    overflow: "hidden",
   },
   textoFoto: {
-    color: "#777777",
     fontStyle: "italic",
     fontSize: 12,
   },
   labelAvaliacoes: {
     fontWeight: "bold",
-    color: "#000000",
     marginTop: 15,
     textAlign: "center",
   },
@@ -280,22 +215,18 @@ const styles = StyleSheet.create({
   },
   textoResolvido: {
     fontSize: 11,
-    color: "#008018",
     fontWeight: "bold",
   },
   textoNaoResolvido: {
     fontSize: 11,
-    color: "#C62828",
     fontWeight: "bold",
   },
   footer: {
     height: 60,
-    backgroundColor: "#FFFFFF",
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
     borderTopWidth: 1,
-    borderColor: "#DDDDDD",
   },
   itemFooter: {
     alignItems: "center",
@@ -305,11 +236,9 @@ const styles = StyleSheet.create({
   },
   labelFooter: {
     fontSize: 11,
-    color: "#000000",
     marginTop: 2,
   },
   ativoFooter: {
-    color: "#C62828",
     fontWeight: "bold",
   },
   imagemPreview: {
@@ -321,11 +250,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#DDDDDD",
     borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginLeft: 8,
-    backgroundColor: "#FAFAFA",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginTop: 8,
   },
 });

@@ -11,9 +11,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { deslogarUsuario } from "../services/authService";
+import HeaderComLogout from "@/components/HeaderComLogout";
+import { useTheme } from "../context/ThemeContext";
 
 export default function TelaPerfilScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("USER");
@@ -28,12 +32,6 @@ export default function TelaPerfilScreen() {
   }, []);
 
   const carregarPerfil = async () => {
-    /*
-        const storedNome = await AsyncStorage.getItem('@avisa_ai_nome');
-        const storedEmail = await AsyncStorage.getItem('@avisa_ai_email');
-        if (storedNome) setNome(storedNome);
-        if (storedEmail) setEmail(storedEmail);
-        */
     const storedRole = await AsyncStorage.getItem("@avisa_ai_role");
 
     if (storedRole) setRole(storedRole);
@@ -49,7 +47,6 @@ export default function TelaPerfilScreen() {
       }
     } catch (error: any) {
       alert(error.message || "Erro ao carregar dados do usuário.");
-    } finally {
     }
   };
 
@@ -61,84 +58,74 @@ export default function TelaPerfilScreen() {
   const isAdmin = role === "ADMIN";
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.botaoVoltar}
-        >
-          <Text style={styles.textoVoltar}>⏻</Text>
-        </TouchableOpacity>
-        <Text style={styles.tituloHeader}>Avisa Aí</Text>
-      </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
+      <HeaderComLogout />
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.tituloSecao}>👤 Meu Perfil</Text>
+        <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>👤 Meu Perfil</Text>
 
-        <View style={styles.cardPerfil}>
-          <View style={styles.avatarContainer}>
-            <Text style={styles.iconeAvatar}>📷</Text>
-          </View>
-          <Text style={styles.nomeUsuario}>{nome || "Usuário"}</Text>
-          <Text style={styles.emailUsuario}>
+        <View style={[styles.cardPerfil, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+
+          <Text style={[styles.nomeUsuario, { color: colors.textoPrincipal }]}>{nome || "Usuário"}</Text>
+          <Text style={[styles.emailUsuario, { color: colors.textoSecundario }]}>
             {email || "usuario@exemplo.com"}
           </Text>
 
           <View
             style={[
               styles.badgeRole,
-              isAdmin ? styles.badgeAdmin : styles.badgeUser,
+              isAdmin ? { backgroundColor: colors.secundarioFundo, borderColor: colors.primario } : { backgroundColor: colors.secundarioFundo, borderColor: colors.sucesso },
             ]}
           >
-            <Text style={styles.textoBadge}>
+            <Text style={[styles.textoBadge, { color: colors.textoPrincipal }]}>
               {isAdmin ? "⚙️ ADMINISTRADOR" : "👤 CIDADÃO"}
             </Text>
           </View>
         </View>
 
         <TouchableOpacity
-          style={styles.botaoEditar}
+          style={[styles.botaoEditar, { backgroundColor: colors.primario }]}
           onPress={() => router.push("/modificacao-dados" as any)}
         >
-          <Text style={styles.textoBotaoEditar}>Alterar Dados</Text>
+          <Text style={[styles.textoBotaoEditar, { color: colors.textoPrimario }]}>Alterar Dados</Text>
         </TouchableOpacity>
 
         {isAdmin && (
-          <View style={styles.containerAdmin}>
-            <Text style={styles.tituloAdmin}>Painel Administrativo</Text>
+          <View style={[styles.containerAdmin, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+            <Text style={[styles.tituloAdmin, { color: colors.primario }]}>Painel Administrativo</Text>
 
             <TouchableOpacity
-              style={styles.botaoAdmin}
+              style={[styles.botaoAdmin, { backgroundColor: colors.primario }]}
               onPress={() => router.push("/listar-categorias-admin" as any)}
             >
-              <Text style={styles.textoBotaoAdmin}>
+              <Text style={[styles.textoBotaoAdmin, { color: colors.textoPrimario }]}>
                 🗂️ Gerenciar Categorias
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.botaoAdmin}
+              style={[styles.botaoAdmin, { backgroundColor: colors.primario }]}
               onPress={() => router.push("/listar-ocorrencias-cidadao" as any)}
             >
-              <Text style={styles.textoBotaoAdmin}>
+              <Text style={[styles.textoBotaoAdmin, { color: colors.textoPrimario }]}>
                 📋 Gerenciar Ocorrências
               </Text>
             </TouchableOpacity>
           </View>
         )}
 
-        <TouchableOpacity style={styles.botaoLogout} onPress={handleLogout}>
+        <TouchableOpacity style={[styles.botaoLogout, { backgroundColor: colors.erro }]} onPress={handleLogout}>
           <Text style={styles.textoBotaoLogout}>Sair da Conta</Text>
         </TouchableOpacity>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { backgroundColor: colors.superficie, borderTopColor: colors.borda }]}>
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/perfil" as any)}
         >
           <Text style={styles.iconeFooter}>👤</Text>
-          <Text style={[styles.labelFooter, styles.ativoFooter]}>
+          <Text style={[styles.labelFooter, styles.ativoFooter, { color: colors.primario }]}>
             Meu perfil
           </Text>
         </TouchableOpacity>
@@ -149,7 +136,7 @@ export default function TelaPerfilScreen() {
             onPress={() => router.push("/tela-geral" as any)}
           >
             <Text style={styles.iconeFooter}>🗺️</Text>
-            <Text style={styles.labelFooter}>Mapa</Text>
+            <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Mapa</Text>
           </TouchableOpacity>
         )}
 
@@ -159,7 +146,7 @@ export default function TelaPerfilScreen() {
             onPress={() => router.push("/listar-categorias-admin" as any)}
           >
             <Text style={styles.iconeFooter}>🗂️</Text>
-            <Text style={styles.labelFooter}>Categorias</Text>
+            <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Categorias</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
@@ -167,7 +154,7 @@ export default function TelaPerfilScreen() {
             onPress={() => router.push("/notificacoes" as any)}
           >
             <Text style={styles.iconeFooter}>🔔</Text>
-            <Text style={styles.labelFooter}>Notificações</Text>
+            <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Notificações</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -178,29 +165,6 @@ export default function TelaPerfilScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
-  },
-  header: {
-    height: 60,
-    backgroundColor: "#C62828",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  botaoVoltar: {
-    position: "absolute",
-    left: 16,
-  },
-  textoVoltar: {
-    fontSize: 22,
-    color: "#FFFFFF",
-  },
-  tituloHeader: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#FFFFFF",
-    fontStyle: "italic",
   },
   scroll: {
     padding: 16,
@@ -210,38 +174,21 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "bold",
     marginBottom: 16,
-    color: "#000000",
   },
   cardPerfil: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 12,
     padding: 20,
     alignItems: "center",
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: "#DDDDDD",
-  },
-  avatarContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#E0E0E0",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  iconeAvatar: {
-    fontSize: 32,
   },
   nomeUsuario: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#000000",
     marginBottom: 4,
   },
   emailUsuario: {
     fontSize: 14,
-    color: "#666666",
     marginBottom: 10,
   },
   badgeRole: {
@@ -249,62 +196,44 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 12,
     marginTop: 4,
-  },
-  badgeAdmin: {
-    backgroundColor: "#FFEBEE",
     borderWidth: 1,
-    borderColor: "#C62828",
-  },
-  badgeUser: {
-    backgroundColor: "#E8F5E9",
-    borderWidth: 1,
-    borderColor: "#2E7D32",
   },
   textoBadge: {
     fontSize: 11,
     fontWeight: "bold",
-    color: "#333333",
   },
   botaoEditar: {
-    backgroundColor: "#C62828",
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: "center",
     marginBottom: 16,
   },
   textoBotaoEditar: {
-    color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "bold",
   },
   containerAdmin: {
-    backgroundColor: "#FFF3E0",
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#FFE0B2",
     marginBottom: 16,
   },
   tituloAdmin: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#E65100",
     marginBottom: 12,
   },
   botaoAdmin: {
-    backgroundColor: "#EF6C00",
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: "center",
     marginBottom: 10,
   },
   textoBotaoAdmin: {
-    color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "bold",
   },
   botaoLogout: {
-    backgroundColor: "#757575",
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: "center",
@@ -316,12 +245,10 @@ const styles = StyleSheet.create({
   },
   footer: {
     height: 60,
-    backgroundColor: "#FFFFFF",
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
     borderTopWidth: 1,
-    borderColor: "#DDDDDD",
   },
   itemFooter: {
     alignItems: "center",
@@ -331,11 +258,9 @@ const styles = StyleSheet.create({
   },
   labelFooter: {
     fontSize: 11,
-    color: "#000000",
     marginTop: 2,
   },
   ativoFooter: {
-    color: "#C62828",
     fontWeight: "bold",
   },
 });

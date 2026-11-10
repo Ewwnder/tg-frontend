@@ -12,10 +12,14 @@ import {
   reenviarCodigoEmail,
   verificarCodigoEmail,
 } from "../services/usuarioService";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import { useTheme } from "../context/ThemeContext";
 
 export default function VerificacaoEmailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const { colors } = useTheme();
 
   const email = (params.email as string) || "";
   const [codigo, setCodigo] = useState("");
@@ -64,58 +68,67 @@ export default function VerificacaoEmailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.titulo}>Verificação de E-mail</Text>
-        <Text style={styles.subtitulo}>
-          Digite o código de 8 dígitos enviado para{" "}
-          {email ? (
-            <Text style={styles.negrito}>{email}</Text>
-          ) : (
-            "o seu e-mail cadastrado"
-          )}
-          .
-        </Text>
-
-        <View style={styles.grupoEntrada}>
-          <TextInput
-            style={styles.entrada}
-            placeholder="00000000"
-            placeholderTextColor="#888"
-            maxLength={8}
-            value={codigo}
-            onChangeText={setCodigo}
-          />
-        </View>
-
-        <TouchableOpacity
-          style={[
-            styles.botao,
-            (!codigoValido || carregando) && styles.botaoDesabilitado,
-          ]}
-          disabled={!codigoValido || carregando}
-          onPress={handleVerifica}
-        >
-          <Text style={styles.textoBotao}>
-            {carregando ? "Verificando..." : "Verificar e Continuar"}
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
+      <Header />
+      <View style={styles.content}>
+        <View style={[styles.card, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+          <Text style={[styles.titulo, { color: colors.textoPrincipal }]}>Verificação de E-mail</Text>
+          <Text style={[styles.subtitulo, { color: colors.textoSecundario }]}>
+            Digite o código de 8 dígitos enviado para{" "}
+            {email ? (
+              <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>{email}</Text>
+            ) : (
+              "o seu e-mail cadastrado"
+            )}
+            .
           </Text>
-        </TouchableOpacity>
 
-        <View style={styles.containerReenvio}>
-          <TouchableOpacity disabled={!podeReenviar} onPress={handleReenviar}>
-            <Text
+          <View style={styles.grupoEntrada}>
+            <TextInput
               style={[
-                styles.textoReenvio,
-                !podeReenviar && styles.textoReenvioDesabilitado,
+                styles.entrada, 
+                { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }
               ]}
-            >
-              {podeReenviar
-                ? "Não recebeu? Reenviar código"
-                : `Reenviar código em ${tempoRestante}s`}
+              placeholder="00000000"
+              placeholderTextColor={colors.textoSecundario}
+              maxLength={8}
+              value={codigo}
+              onChangeText={setCodigo}
+            />
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.botao,
+              { backgroundColor: colors.primario },
+              (!codigoValido || carregando) && { backgroundColor: colors.secundarioFundo, opacity: 0.6 },
+            ]}
+            disabled={!codigoValido || carregando}
+            onPress={handleVerifica}
+          >
+            <Text style={[styles.textoBotao, { color: colors.textoPrimario }]}>
+              {carregando ? "Verificando..." : "Verificar e Continuar"}
             </Text>
           </TouchableOpacity>
+
+          <View style={styles.containerReenvio}>
+            <TouchableOpacity disabled={!podeReenviar} onPress={handleReenviar}>
+              <Text
+                style={[
+                  styles.textoReenvio,
+                  { color: colors.primario },
+                  !podeReenviar && { color: colors.textoSecundario },
+                ]}
+              >
+                {podeReenviar
+                  ? "Não recebeu? Reenviar código"
+                  : `Reenviar código em ${tempoRestante}s`}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
+      <Footer />
     </SafeAreaView>
   );
 }
@@ -123,16 +136,16 @@ export default function VerificacaoEmailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
+  },
+  content: {
+    flex: 1,
     justifyContent: "center",
     padding: 16,
   },
   card: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 12,
     padding: 20,
     borderWidth: 1,
-    borderColor: "#333333",
     elevation: 4,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
@@ -144,45 +157,33 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     textAlign: "center",
     marginBottom: 8,
-    color: "#000000",
   },
   subtitulo: {
     fontSize: 13,
-    color: "#666666",
     textAlign: "center",
     marginBottom: 20,
   },
   negrito: {
     fontWeight: "bold",
-    color: "#000000",
   },
   grupoEntrada: {
     marginBottom: 16,
   },
   entrada: {
     borderWidth: 1,
-    borderColor: "#333333",
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 12,
     fontSize: 20,
     textAlign: "center",
     letterSpacing: 8,
-    backgroundColor: "#FFFFFF",
-    color: "#000000",
   },
   botao: {
-    backgroundColor: "#008018",
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: "center",
   },
-  botaoDesabilitado: {
-    backgroundColor: "#A5D6A7",
-    opacity: 0.7,
-  },
   textoBotao: {
-    color: "#FFFFFF",
     fontSize: 18,
     fontWeight: "bold",
   },
@@ -192,10 +193,6 @@ const styles = StyleSheet.create({
   },
   textoReenvio: {
     fontSize: 14,
-    color: "#C62828",
     fontWeight: "bold",
-  },
-  textoReenvioDesabilitado: {
-    color: "#888888",
   },
 });
