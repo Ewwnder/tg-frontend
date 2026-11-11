@@ -1,16 +1,16 @@
+import HeaderComLogout from "@/components/HeaderComLogout";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 import {
   observarAtualizacaoToken,
   pedirPermissaoParaNotificar,
 } from "../services/notificationService";
 import { buscarOcorrenciasProximas } from "../services/ocorrenciaService";
-import HeaderComLogout from "@/components/HeaderComLogout";
-import { useTheme } from "../context/ThemeContext";
 
 export default function TelaGeralScreen() {
   const router = useRouter();
@@ -97,19 +97,31 @@ export default function TelaGeralScreen() {
           style={[styles.botaoRegistrar, { backgroundColor: colors.primario }]}
           onPress={() => router.push("/registrar-ocorrencia" as any)}
         >
-          <Text style={[styles.textoBotaoRegistrar, { color: colors.textoPrimario }]}>
+          <Text
+            style={[
+              styles.textoBotaoRegistrar,
+              { color: colors.textoPrimario },
+            ]}
+          >
             + Registrar Ocorrência
           </Text>
         </TouchableOpacity>
       </View>
 
-      <View style={[styles.footer, { backgroundColor: colors.superficie, borderTopColor: colors.borda }]}>
+      <View
+        style={[
+          styles.footer,
+          { backgroundColor: colors.superficie, borderTopColor: colors.borda },
+        ]}
+      >
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/perfil" as any)}
         >
           <Text style={styles.iconeFooter}>👤</Text>
-          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Meu perfil</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>
+            Meu perfil
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -117,7 +129,9 @@ export default function TelaGeralScreen() {
           onPress={() => router.push("/listar-ocorrencias-cidadao" as any)}
         >
           <Text style={styles.iconeFooter}>📋</Text>
-          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Ocorrências</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>
+            Ocorrências
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -125,7 +139,9 @@ export default function TelaGeralScreen() {
           onPress={() => router.push("/notificacoes" as any)}
         >
           <Text style={styles.iconeFooter}>🔔</Text>
-          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Notificações</Text>
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>
+            Notificações
+          </Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

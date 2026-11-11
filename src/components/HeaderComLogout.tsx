@@ -1,8 +1,7 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
-import { useTheme } from '../context/ThemeContext';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useRouter } from "expo-router";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useTheme } from "../context/ThemeContext";
 
 export default function HeaderComLogout() {
   const router = useRouter();
@@ -10,25 +9,34 @@ export default function HeaderComLogout() {
 
   const lidarComLogout = async () => {
     try {
-      await AsyncStorage.removeItem('@avisa_ai_access_token');
-      router.replace('/' as any);
+      await AsyncStorage.removeItem("@avisa_ai_access_token");
+      router.replace("/" as any);
     } catch (error) {
-      console.error('Erro ao realizar logout:', error);
+      console.error("Erro ao realizar logout:", error);
     }
   };
 
   return (
     <View style={[styles.header, { backgroundColor: colors.primario }]}>
+      {/* Canto esquerdo */}
       <TouchableOpacity onPress={lidarComLogout} style={styles.botaoLogout}>
-        <Text style={[styles.textoLogout, { color: colors.textoPrimario }]}>⏻</Text>
+        <Image
+          source={require("../assets/images/logout.png")}
+          style={styles.logout}
+          resizeMode="contain"
+        />
       </TouchableOpacity>
 
-      <Text style={[styles.tituloHeader, { color: colors.textoPrimario }]}>
-        Avisa Aí
-      </Text>
+      {/* Centro */}
+      <Image
+        source={require("../assets/images/LogoAvisaAi.png")}
+        style={styles.logo}
+        resizeMode="contain"
+      />
 
+      {/* Canto direito */}
       <TouchableOpacity onPress={toggleTheme} style={styles.botaoTema}>
-        <Text style={styles.iconeTema}>{isDarkMode ? '☀️' : '🌙'}</Text>
+        <Text style={styles.iconeTema}>{isDarkMode ? "☀️" : "🌙"}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -36,33 +44,41 @@ export default function HeaderComLogout() {
 
 const styles = StyleSheet.create({
   header: {
-    width: '100%',
+    width: "100%",
     height: 60,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    position: 'relative',
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
   },
+
   botaoLogout: {
-    position: 'absolute',
+    position: "absolute",
     left: 16,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
     padding: 4,
   },
-  textoLogout: {
-    fontSize: 22,
-    fontWeight: 'bold',
+
+  logout: {
+    width: 30,
+    height: 30,
   },
-  tituloHeader: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    fontStyle: 'italic',
+
+  logo: {
+    width: 160,
+    height: 55,
   },
+
   botaoTema: {
-    position: 'absolute',
+    position: "absolute",
     right: 16,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
     padding: 6,
   },
+
   iconeTema: {
     fontSize: 20,
   },
