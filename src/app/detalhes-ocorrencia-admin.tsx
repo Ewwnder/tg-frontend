@@ -384,7 +384,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 ]}
               >
                 <Text style={[styles.prazoTexto, { color: colors.textoPrincipal }]}>
-                  🔒 {calcularDataPrazo(ocorrencia?.dataOcorrencia, PRAZOS_CRITICIDADE[grauCriticidade])}
+                  {calcularDataPrazo(ocorrencia?.dataOcorrencia, PRAZOS_CRITICIDADE[grauCriticidade])}
                 </Text>
                 <Text style={[styles.prazoAjuda, { color: colors.textoSecundario }]}>
                   {PRAZOS_CRITICIDADE[grauCriticidade]} dias após a data de envio

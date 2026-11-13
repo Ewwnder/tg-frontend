@@ -1,7 +1,9 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useState, useCallback } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cadastrarUsuario } from '../services/usuarioService';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -22,6 +24,24 @@ export default function CadastroScreen() {
   const [exibirConfirmarSenha, setExibirConfirmarSenha] = useState(false);
   const [aceitoTermos, setAceitoTermos] = useState(false);
 
+  // NOVO: verifica se os documentos foram lidos
+  const [documentosLidos, setDocumentosLidos] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      const verificarDocumentos = async () => {
+        try {
+          const lidos = await AsyncStorage.getItem('@avisaai/documentos_lidos_v1');
+          setDocumentosLidos(lidos === 'true');
+        } catch (error) {
+          setDocumentosLidos(false);
+        }
+      };
+
+      verificarDocumentos();
+    }, [])
+  );
+
   const temTamanho = senha.length >= 8;
   const temMaiuscula = /[A-Z]/.test(senha);
   const temMinuscula = /[a-z]/.test(senha);
@@ -34,7 +54,7 @@ export default function CadastroScreen() {
 
   const validarCPF = (strCPF: string) => {
     const cpfLimpo = strCPF.replace(/\D/g, '');
-    
+
     if (cpfLimpo.length !== 11 || /^(\d)\1{10}$/.test(cpfLimpo)) return false;
 
     let soma = 0;
@@ -88,7 +108,7 @@ export default function CadastroScreen() {
     }
   };
 
-  const formularioValido = 
+  const formularioValido =
     cpf.length === 14 &&
     !cpfInvalido &&
     nome.trim().length > 0 &&
@@ -97,10 +117,17 @@ export default function CadastroScreen() {
     senhaValida &&
     confirmarSenha.length > 0 &&
     senha === confirmarSenha &&
+    documentosLidos &&
     aceitoTermos;
-  
+
   const handleCadastro = async () => {
     try {
+      // Impede o cadastro caso os documentos não tenham sido lidos
+      if (!documentosLidos || !aceitoTermos) {
+        alert('É necessário ler e aceitar os termos de uso e a política de privacidade.');
+        return;
+      }
+
       const mensagem = await cadastrarUsuario({
         cpf,
         nome,
@@ -122,6 +149,7 @@ export default function CadastroScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <Header />
+
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={[styles.card, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
           <Text style={[styles.titulo, { color: colors.textoPrincipal }]}>Cadastrar-se</Text>
@@ -130,9 +158,9 @@ export default function CadastroScreen() {
             <Text style={[styles.label, { color: colors.textoPrincipal }]}>
               CPF <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
-            <TextInput 
+            <TextInput
               style={[
-                styles.entrada, 
+                styles.entrada,
                 { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda },
                 cpfInvalido && { borderColor: colors.erro }
               ]}
@@ -151,7 +179,7 @@ export default function CadastroScreen() {
             <Text style={[styles.label, { color: colors.textoPrincipal }]}>
               Nome <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
-            <TextInput 
+            <TextInput
               style={[styles.entrada, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
               placeholder='Informe seu nome'
               placeholderTextColor={colors.textoSecundario}
@@ -164,7 +192,7 @@ export default function CadastroScreen() {
             <Text style={[styles.label, { color: colors.textoPrincipal }]}>
               Telefone <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
-            <TextInput 
+            <TextInput
               style={[styles.entrada, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
               placeholder='(00) 00000-0000'
               placeholderTextColor={colors.textoSecundario}
@@ -179,9 +207,9 @@ export default function CadastroScreen() {
             <Text style={[styles.label, { color: colors.textoPrincipal }]}>
               E-mail <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
-            <TextInput 
+            <TextInput
               style={[
-                styles.entrada, 
+                styles.entrada,
                 { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda },
                 email.length > 0 && !emailValido && { borderColor: colors.erro }
               ]}
@@ -192,7 +220,9 @@ export default function CadastroScreen() {
               value={email}
               onChangeText={setEmail}
             />
-            {email.length > 0 && !emailValido && (<Text style={[styles.textoErro, { color: colors.erro }]}>E-mail inválido. Deve conter o caractere @.</Text>)}
+            {email.length > 0 && !emailValido && (
+              <Text style={[styles.textoErro, { color: colors.erro }]}>E-mail inválido. Deve conter o caractere @.</Text>
+            )}
           </View>
 
           <View style={styles.grupoEntrada}>
@@ -200,11 +230,11 @@ export default function CadastroScreen() {
               Senha <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
             <View style={[
-              styles.containerSenha, 
+              styles.containerSenha,
               { backgroundColor: colors.superficie, borderColor: colors.borda },
               senha.length > 0 && !senhaValida && { borderColor: colors.erro }
             ]}>
-              <TextInput 
+              <TextInput
                 style={[styles.entradaSenha, { color: colors.textoPrincipal }]}
                 placeholder='Informe sua senha'
                 placeholderTextColor={colors.textoSecundario}
@@ -212,8 +242,8 @@ export default function CadastroScreen() {
                 value={senha}
                 onChangeText={setSenha}
               />
-              <TouchableOpacity 
-                style={styles.botaoOlho} 
+              <TouchableOpacity
+                style={styles.botaoOlho}
                 onPress={() => setExibirSenha(!exibirSenha)}
               >
                 <Text style={styles.iconeOlho}>{exibirSenha ? '🙈' : '👁️'}</Text>
@@ -235,11 +265,11 @@ export default function CadastroScreen() {
               Confirme sua senha <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
             <View style={[
-              styles.containerSenha, 
+              styles.containerSenha,
               { backgroundColor: colors.superficie, borderColor: colors.borda },
               confirmarSenha.length > 0 && senha !== confirmarSenha && { borderColor: colors.erro }
             ]}>
-              <TextInput 
+              <TextInput
                 style={[styles.entradaSenha, { color: colors.textoPrincipal }]}
                 placeholder='Informe novamente a sua senha'
                 placeholderTextColor={colors.textoSecundario}
@@ -247,8 +277,8 @@ export default function CadastroScreen() {
                 value={confirmarSenha}
                 onChangeText={setConfirmarSenha}
               />
-              <TouchableOpacity 
-                style={styles.botaoOlho} 
+              <TouchableOpacity
+                style={styles.botaoOlho}
                 onPress={() => setExibirConfirmarSenha(!exibirConfirmarSenha)}
               >
                 <Text style={styles.iconeOlho}>{exibirConfirmarSenha ? '🙈' : '👁️'}</Text>
@@ -259,25 +289,41 @@ export default function CadastroScreen() {
             )}
           </View>
 
+          {/* ACEITE DOS TERMOS */}
           <View style={styles.checkboxContainer}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[
-                styles.checkbox, 
+                styles.checkbox,
                 { backgroundColor: colors.superficie, borderColor: colors.borda },
-                aceitoTermos && { backgroundColor: colors.sucesso, borderColor: colors.sucesso }
-              ]} 
+                aceitoTermos && { backgroundColor: colors.sucesso, borderColor: colors.sucesso },
+                !documentosLidos && { opacity: 0.5 }
+              ]}
+              disabled={!documentosLidos}
               onPress={() => setAceitoTermos(!aceitoTermos)}
             >
               {aceitoTermos && <Text style={styles.marcaCheckbox}>✓</Text>}
             </TouchableOpacity>
+
             <Text style={[styles.textoTermos, { color: colors.textoSecundario }]}>
-              Você concorda com os <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>termos de uso da Avisa Aí?</Text>
+              Você concorda com os{' '}
+              <Text
+                style={[styles.negrito, { color: colors.textoPrincipal }]}
+                onPress={() => router.push('/termo-uso' as any)}
+              >
+                termos de uso e política de privacidade da Avisa Aí?
+              </Text>
             </Text>
           </View>
 
-          <TouchableOpacity 
+          {!documentosLidos && (
+            <Text style={[styles.textoErro, { color: colors.textoSecundario, marginBottom: 8 }]}>
+              Leia os termos de uso e a política de privacidade até o final para liberar o aceite.
+            </Text>
+          )}
+
+          <TouchableOpacity
             style={[
-              styles.botao, 
+              styles.botao,
               { backgroundColor: colors.primario },
               !formularioValido && styles.botaoDesabilitado
             ]}
@@ -287,6 +333,7 @@ export default function CadastroScreen() {
             <Text style={[styles.textoBotao, { color: colors.textoPrimario }]}>Realizar Cadastro</Text>
           </TouchableOpacity>
         </View>
+
         <Footer />
       </ScrollView>
     </SafeAreaView>
