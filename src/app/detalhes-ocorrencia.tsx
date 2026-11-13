@@ -540,7 +540,7 @@ export default function DetalhesOcorrenciaScreen() {
                   },
                 ]}
               >
-                Avaliações dos cidadãos
+                O problema já foi resolvido?
               </Text>
 
               <View style={styles.avaliacoesContainer}>
@@ -559,7 +559,7 @@ export default function DetalhesOcorrenciaScreen() {
                   <Text
                     style={[styles.textoResolvido, { color: colors.sucesso }]}
                   >
-                    Positiva
+                    Já foi resolvido
                   </Text>
 
                   <Text
@@ -584,7 +584,7 @@ export default function DetalhesOcorrenciaScreen() {
                   <Text
                     style={[styles.textoNaoResolvido, { color: colors.erro }]}
                   >
-                    Negativa
+                    Ainda não foi resolvido
                   </Text>
 
                   <Text
