@@ -18,21 +18,43 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
 import {
   atualizarStatusOcorrencia,
   buscarOcorrenciaPorId,
 } from "../services/ocorrenciaService";
-
 import HeaderComLogout from "@/components/HeaderComLogout";
 import { useTheme } from "../context/ThemeContext";
-
 // =====================================================
 // TIPOS E DADOS FICTÍCIOS
 // =====================================================
-
 type StatusOcorrencia = "PENDENTE" | "EM_ANDAMENTO" | "CONCLUIDO" | "ARQUIVADO";
-
+type GrauCriticidade = "BAIXO" | "MEDIO" | "ALTO" | "URGENTE";
+const PRAZOS_CRITICIDADE: Record<GrauCriticidade, number> = {
+  BAIXO: 30,
+  MEDIO: 14,
+  ALTO: 7,
+  URGENTE: 3,
+};
+const normalizarCriticidade = (valor?: string): GrauCriticidade => {
+  const normalizado = (valor || "MEDIO").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (["BAIXO", "MEDIO", "ALTO", "URGENTE"].includes(normalizado)) {
+    return normalizado as GrauCriticidade;
+  }
+  return "MEDIO";
+};
+const calcularDataPrazo = (dataOcorrencia?: string, dias = 14): string => {
+  if (!dataOcorrencia) return "Data indisponível";
+  let dataBase: Date;
+  const brasileira = dataOcorrencia.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (brasileira) {
+    dataBase = new Date(Number(brasileira[3]), Number(brasileira[2]) - 1, Number(brasileira[1]));
+  } else {
+    dataBase = new Date(dataOcorrencia);
+  }
+  if (Number.isNaN(dataBase.getTime())) return "Data indisponível";
+  dataBase.setDate(dataBase.getDate() + dias);
+  return dataBase.toLocaleDateString("pt-BR");
+};
 type HistoricoItem = {
   id: string;
   status: StatusOcorrencia;
@@ -42,7 +64,6 @@ type HistoricoItem = {
   horario: string;
   foto: string | null;
 };
-
 const historicoInicial: HistoricoItem[] = [
   {
     id: "1",
@@ -65,42 +86,31 @@ const historicoInicial: HistoricoItem[] = [
     foto: null,
   },
 ];
-
 // =====================================================
 // COMPONENTE PRINCIPAL
 // =====================================================
-
 export default function DetalhesOcorrenciaAdminScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-
   const params = useLocalSearchParams();
   const ocorrenciaId = (params.id as string) || "1";
-
   const [ocorrencia, setOcorrencia] = useState<any>(null);
   const [carregando, setCarregando] = useState(true);
-
+  const [grauCriticidade, setGrauCriticidade] = useState<GrauCriticidade>("MEDIO");
   // Histórico
   const [historico, setHistorico] = useState<HistoricoItem[]>(historicoInicial);
-
   const [historicoAberto, setHistoricoAberto] = useState(false);
-
   // Modal de atualização
   const [modalAtualizacaoVisivel, setModalAtualizacaoVisivel] = useState(false);
-
   const [novoStatus, setNovoStatus] = useState<StatusOcorrencia>("PENDENTE");
-
   const [descricaoAtualizacao, setDescricaoAtualizacao] = useState("");
   const [imagemAtualizacao, setImagemAtualizacao] = useState<string | null>(
     null,
   );
-
   const [salvando, setSalvando] = useState(false);
-
   // =================================================
   // ANIMAÇÃO ANDROID
   // =================================================
-
   useEffect(() => {
     if (
       Platform.OS === "android" &&
@@ -109,36 +119,29 @@ export default function DetalhesOcorrenciaAdminScreen() {
       UIManager.setLayoutAnimationEnabledExperimental(true);
     }
   }, []);
-
   // =================================================
   // CARREGAR OCORRÊNCIA
   // =================================================
-
   useEffect(() => {
     carregarDetalhes();
   }, [ocorrenciaId]);
-
   const carregarDetalhes = async () => {
     try {
       const dados = await buscarOcorrenciaPorId(ocorrenciaId);
-
       setOcorrencia(dados);
-
       setNovoStatus(normalizarStatus(dados?.statusOcorrencia || "PENDENTE"));
+      setGrauCriticidade(normalizarCriticidade(dados?.grauCriticidade));
     } catch (error: any) {
       alert(error.message || "Erro ao carregar detalhes da ocorrência.");
     } finally {
       setCarregando(false);
     }
   };
-
   // =================================================
   // NORMALIZAR STATUS
   // =================================================
-
   const normalizarStatus = (status: string): StatusOcorrencia => {
     const statusNormalizado = status.trim().toUpperCase().replace(/ /g, "_");
-
     if (
       statusNormalizado === "PENDENTE" ||
       statusNormalizado === "EM_ANDAMENTO" ||
@@ -147,95 +150,71 @@ export default function DetalhesOcorrenciaAdminScreen() {
     ) {
       return statusNormalizado;
     }
-
     return "PENDENTE";
   };
-
   const formatarStatus = (status: string) => {
     switch (status) {
       case "PENDENTE":
         return "Pendente";
-
       case "EM_ANDAMENTO":
         return "Em andamento";
-
       case "CONCLUIDO":
         return "Concluído";
-
       case "ARQUIVADO":
         return "Arquivado";
-
       default:
         return status;
     }
   };
-
   // =================================================
   // CORES DOS STATUS
   // =================================================
-
   const obterCorStatus = (status: string) => {
     switch (normalizarStatus(status)) {
       case "PENDENTE":
         return colors.alerta;
-
       case "EM_ANDAMENTO":
         return colors.primario;
-
       case "CONCLUIDO":
         return colors.sucesso;
-
       case "ARQUIVADO":
         return colors.textoSecundario;
-
       default:
         return colors.textoSecundario;
     }
   };
-
   // =================================================
   // ABRIR MODAL DE ATUALIZAÇÃO
   // =================================================
-
   const abrirModalAtualizacao = () => {
     setNovoStatus(normalizarStatus(ocorrencia?.statusOcorrencia || "PENDENTE"));
-
     setDescricaoAtualizacao("");
     setImagemAtualizacao(null);
-
     setModalAtualizacaoVisivel(true);
   };
-
   const fecharModalAtualizacao = () => {
     if (salvando) return;
-
     setModalAtualizacaoVisivel(false);
   };
-
   // =================================================
   // SELECIONAR FOTO DA GALERIA
   // =================================================
-
   const selecionarImagem = async () => {
     try {
       const permissao = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
       if (!permissao.granted) {
         Alert.alert(
           "Permissão necessária",
           "Precisamos de acesso à galeria para selecionar uma foto.",
         );
-
         return;
       }
-
       const resultado = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
       });
-
       if (!resultado.canceled && resultado.assets.length > 0) {
         setImagemAtualizacao(resultado.assets[0].uri);
       }
@@ -243,21 +222,17 @@ export default function DetalhesOcorrenciaAdminScreen() {
       Alert.alert("Erro", "Não foi possível selecionar a imagem.");
     }
   };
-
   // =================================================
   // REGISTRAR ATUALIZAÇÃO
   // =================================================
-
   const registrarAtualizacao = async () => {
     if (!descricaoAtualizacao.trim()) {
       Alert.alert(
         "Descrição obrigatória",
         "Informe uma descrição para registrar a atualização.",
       );
-
       return;
     }
-
     if (
       normalizarStatus(ocorrencia?.statusOcorrencia || "PENDENTE") ===
       novoStatus
@@ -266,26 +241,20 @@ export default function DetalhesOcorrenciaAdminScreen() {
         "Status não alterado",
         "Selecione um status diferente do status atual da ocorrência.",
       );
-
       return;
     }
-
     try {
       setSalvando(true);
-
       // Mantém a integração com o serviço existente.
       // Atualmente, ele recebe somente o novo status.
       await atualizarStatusOcorrencia(ocorrenciaId, novoStatus);
-
       // Data e horário locais
       const agora = new Date();
-
       const data = agora.toLocaleDateString("pt-BR");
       const horario = agora.toLocaleTimeString("pt-BR", {
         hour: "2-digit",
         minute: "2-digit",
       });
-
       // Cria registro local para simular o histórico.
       const novaAtualizacao: HistoricoItem = {
         id: `${Date.now()}`,
@@ -296,28 +265,21 @@ export default function DetalhesOcorrenciaAdminScreen() {
         horario,
         foto: imagemAtualizacao,
       };
-
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-
       setHistorico((atual) => [...atual, novaAtualizacao]);
-
       // Atualiza o status visualmente sem depender de novo carregamento.
       setOcorrencia((atual: any) => ({
         ...atual,
         statusOcorrencia: novoStatus,
       }));
-
       setHistoricoAberto(true);
       setModalAtualizacaoVisivel(false);
-
       setDescricaoAtualizacao("");
       setImagemAtualizacao(null);
-
       Alert.alert(
         "Atualização registrada!",
         "O status foi atualizado e a nova entrada foi adicionada ao histórico visual.",
       );
-
       // Atualiza os dados da ocorrência vindos do backend.
       carregarDetalhes();
     } catch (error: any) {
@@ -329,25 +291,19 @@ export default function DetalhesOcorrenciaAdminScreen() {
       setSalvando(false);
     }
   };
-
   // =================================================
   // ACCORDION
   // =================================================
-
   const alternarHistorico = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-
     setHistoricoAberto((estado) => !estado);
   };
-
   // =================================================
   // RENDERIZAÇÃO
   // =================================================
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <HeaderComLogout />
-
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -355,7 +311,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
         <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>
           ℹ️ Detalhes da Ocorrência
         </Text>
-
         {carregando ? (
           <ActivityIndicator
             size="large"
@@ -374,7 +329,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
               ]}
             >
               {/* INFORMAÇÕES */}
-
               <Text
                 style={[styles.textoInfo, { color: colors.textoSecundario }]}
               >
@@ -391,7 +345,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 </Text>{" "}
                 {ocorrencia?.categoriaNome || "Buraco"}
               </Text>
-
               <Text
                 style={[styles.textoInfo, { color: colors.textoSecundario }]}
               >
@@ -402,15 +355,47 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 </Text>{" "}
                 {ocorrencia?.dataOcorrencia || "11/04/2025, 11:39"}
               </Text>
-
+              {/* GRAU DE CRITICIDADE - EDITÁVEL */}
+              <Text style={[styles.labelFoto, { color: colors.textoPrincipal }]}>Grau de criticidade:</Text>
+              <View
+                style={[
+                  styles.pickerContainer,
+                  { backgroundColor: colors.secundarioFundo, borderColor: colors.borda },
+                ]}
+              >
+                <Picker
+                  selectedValue={grauCriticidade}
+                  onValueChange={(valor) => setGrauCriticidade(valor as GrauCriticidade)}
+                  style={{ flex: 1, color: colors.textoPrincipal }}
+                  dropdownIconColor={colors.textoPrincipal}
+                >
+                  <Picker.Item label="Baixo" value="BAIXO" color={colors.textoPrincipal} />
+                  <Picker.Item label="Médio" value="MEDIO" color={colors.textoPrincipal} />
+                  <Picker.Item label="Alto" value="ALTO" color={colors.textoPrincipal} />
+                  <Picker.Item label="Urgente" value="URGENTE" color={colors.textoPrincipal} />
+                </Picker>
+              </View>
+              {/* PRAZO MÁXIMO - SOMENTE LEITURA */}
+              <Text style={[styles.labelFoto, { color: colors.textoPrincipal }]}>Prazo máximo (não editável):</Text>
+              <View
+                style={[
+                  styles.prazoContainer,
+                  { backgroundColor: colors.secundarioFundo, borderColor: colors.borda },
+                ]}
+              >
+                <Text style={[styles.prazoTexto, { color: colors.textoPrincipal }]}>
+                  🔒 {calcularDataPrazo(ocorrencia?.dataOcorrencia, PRAZOS_CRITICIDADE[grauCriticidade])}
+                </Text>
+                <Text style={[styles.prazoAjuda, { color: colors.textoSecundario }]}>
+                  {PRAZOS_CRITICIDADE[grauCriticidade]} dias após a data de envio
+                </Text>
+              </View>
               {/* STATUS ATUAL */}
-
               <Text
                 style={[styles.labelFoto, { color: colors.textoPrincipal }]}
               >
                 Status atual:
               </Text>
-
               <View style={styles.statusAtualContainer}>
                 <View
                   style={[
@@ -422,7 +407,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                     },
                   ]}
                 />
-
                 <Text
                   style={[
                     styles.statusAtualTexto,
@@ -436,9 +420,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   {formatarStatus(ocorrencia?.statusOcorrencia || "PENDENTE")}
                 </Text>
               </View>
-
               {/* BOTÃO ATUALIZAR STATUS */}
-
               <TouchableOpacity
                 style={[
                   styles.botaoAtualizar,
@@ -448,7 +430,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 activeOpacity={0.8}
               >
                 <Text style={styles.iconeBotaoAtualizar}>✏️</Text>
-
                 <Text
                   style={[
                     styles.textoBotaoAtualizar,
@@ -458,9 +439,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   Atualizar status
                 </Text>
               </TouchableOpacity>
-
               {/* LOCALIZAÇÃO */}
-
               <Text
                 style={[
                   styles.textoInfo,
@@ -477,7 +456,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 </Text>{" "}
                 {ocorrencia?.localizacao?.logradouro || "Avenida Tiradentes"}
               </Text>
-
               <Text
                 style={[styles.textoInfo, { color: colors.textoSecundario }]}
               >
@@ -494,15 +472,12 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 </Text>{" "}
                 {ocorrencia?.localizacao?.longitude || "-47.298299"}
               </Text>
-
               {/* FOTO ORIGINAL */}
-
               <Text
                 style={[styles.labelFoto, { color: colors.textoPrincipal }]}
               >
                 Foto da Ocorrência:
               </Text>
-
               <View
                 style={[
                   styles.boxFoto,
@@ -525,11 +500,9 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   </Text>
                 )}
               </View>
-
               {/* =====================================
                   ACCORDION - HISTÓRICO
               ===================================== */}
-
               <TouchableOpacity
                 style={[
                   styles.accordionHeader,
@@ -545,7 +518,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   <View style={styles.iconeHistorico}>
                     <Text style={{ fontSize: 19 }}>📋</Text>
                   </View>
-
                   <View style={{ flex: 1 }}>
                     <Text
                       style={[
@@ -555,7 +527,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                     >
                       Histórico de Atualizações
                     </Text>
-
                     <Text
                       style={[
                         styles.subtituloAccordion,
@@ -565,7 +536,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                       Acompanhe as ações realizadas
                     </Text>
                   </View>
-
                   <View style={styles.accordionDireita}>
                     <View
                       style={[
@@ -582,7 +552,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                         {historico.length}
                       </Text>
                     </View>
-
                     <Text
                       style={{
                         color: colors.textoSecundario,
@@ -594,14 +563,11 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   </View>
                 </View>
               </TouchableOpacity>
-
               {/* CONTEÚDO DO HISTÓRICO */}
-
               {historicoAberto && (
                 <View style={styles.historicoContainer}>
                   {historico.map((item, index) => {
                     const corStatus = obterCorStatus(item.status);
-
                     return (
                       <View key={item.id} style={styles.itemHistorico}>
                         <View style={styles.timeline}>
@@ -611,7 +577,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                               { backgroundColor: corStatus },
                             ]}
                           />
-
                           {index !== historico.length - 1 && (
                             <View
                               style={[
@@ -621,7 +586,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                             />
                           )}
                         </View>
-
                         <View
                           style={[
                             styles.historicoConteudo,
@@ -647,7 +611,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                                 {formatarStatus(item.status)}
                               </Text>
                             </View>
-
                             <Text
                               style={[
                                 styles.dataHistorico,
@@ -657,7 +620,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                               {item.data} • {item.horario}
                             </Text>
                           </View>
-
                           <Text
                             style={[
                               styles.descricaoHistorico,
@@ -666,7 +628,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                           >
                             {item.descricao}
                           </Text>
-
                           <Text
                             style={[
                               styles.responsavelHistorico,
@@ -675,7 +636,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                           >
                             👤 {item.responsavel}
                           </Text>
-
                           {item.foto && (
                             <View style={styles.fotoHistoricoContainer}>
                               <Image
@@ -699,9 +659,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   })}
                 </View>
               )}
-
               {/* AVALIAÇÕES */}
-
               <Text
                 style={[
                   styles.labelAvaliacoes,
@@ -710,33 +668,27 @@ export default function DetalhesOcorrenciaAdminScreen() {
               >
                 Avaliações dos cidadãos
               </Text>
-
               <View style={styles.avaliacoesContainer}>
                 <View style={styles.avaliacaoBox}>
                   <Text>👍</Text>
-
                   <Text
                     style={[styles.textoResolvido, { color: colors.sucesso }]}
                   >
                     Resolvido
                   </Text>
-
                   <Text
                     style={[styles.negrito, { color: colors.textoPrincipal }]}
                   >
                     {ocorrencia?.avaliacoesPositivas ?? 2}
                   </Text>
                 </View>
-
                 <View style={styles.avaliacaoBox}>
                   <Text>👎</Text>
-
                   <Text
                     style={[styles.textoNaoResolvido, { color: colors.erro }]}
                   >
                     Ainda não
                   </Text>
-
                   <Text
                     style={[styles.negrito, { color: colors.textoPrincipal }]}
                   >
@@ -758,11 +710,9 @@ export default function DetalhesOcorrenciaAdminScreen() {
           </Text>
         )}
       </ScrollView>
-
       {/* =============================================
           FOOTER
       ============================================= */}
-
       <View
         style={[
           styles.footer,
@@ -781,7 +731,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
             Meu perfil
           </Text>
         </TouchableOpacity>
-
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/listar-ocorrencias-cidadao" as any)}
@@ -791,7 +740,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
             Ocorrências
           </Text>
         </TouchableOpacity>
-
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/listar-categorias-admin" as any)}
@@ -808,11 +756,9 @@ export default function DetalhesOcorrenciaAdminScreen() {
           </Text>
         </TouchableOpacity>
       </View>
-
       {/* =============================================
           MODAL - REGISTRAR ATUALIZAÇÃO
       ============================================= */}
-
       <Modal
         visible={modalAtualizacaoVisivel}
         transparent
@@ -831,7 +777,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
               keyboardShouldPersistTaps="handled"
             >
               {/* CABEÇALHO DO MODAL */}
-
               <View style={styles.modalCabecalho}>
                 <View style={{ flex: 1 }}>
                   <Text
@@ -842,7 +787,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   >
                     Registrar atualização
                   </Text>
-
                   <Text
                     style={[
                       styles.modalSubtitulo,
@@ -852,7 +796,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                     Informe as informações da ação realizada.
                   </Text>
                 </View>
-
                 <TouchableOpacity
                   onPress={fecharModalAtualizacao}
                   disabled={salvando}
@@ -868,15 +811,12 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   </Text>
                 </TouchableOpacity>
               </View>
-
               {/* SELEÇÃO DE STATUS */}
-
               <Text
                 style={[styles.labelModal, { color: colors.textoPrincipal }]}
               >
                 Novo status
               </Text>
-
               <View
                 style={[
                   styles.pickerContainer,
@@ -903,19 +843,16 @@ export default function DetalhesOcorrenciaAdminScreen() {
                     value="PENDENTE"
                     color={colors.textoPrincipal}
                   />
-
                   <Picker.Item
                     label="Em andamento"
                     value="EM_ANDAMENTO"
                     color={colors.textoPrincipal}
                   />
-
                   <Picker.Item
                     label="Concluído"
                     value="CONCLUIDO"
                     color={colors.textoPrincipal}
                   />
-
                   <Picker.Item
                     label="Arquivado"
                     value="ARQUIVADO"
@@ -923,15 +860,12 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   />
                 </Picker>
               </View>
-
               {/* DESCRIÇÃO */}
-
               <Text
                 style={[styles.labelModal, { color: colors.textoPrincipal }]}
               >
                 Descrição da atualização
               </Text>
-
               <TextInput
                 style={[
                   styles.inputDescricao,
@@ -951,7 +885,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 editable={!salvando}
                 maxLength={1000}
               />
-
               <Text
                 style={[
                   styles.contadorCaracteres,
@@ -960,9 +893,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
               >
                 {descricaoAtualizacao.length}/1000
               </Text>
-
               {/* FOTO OPCIONAL */}
-
               <Text
                 style={[styles.labelModal, { color: colors.textoPrincipal }]}
               >
@@ -976,7 +907,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   (opcional)
                 </Text>
               </Text>
-
               {imagemAtualizacao ? (
                 <View style={styles.previewFotoContainer}>
                   <Image
@@ -984,7 +914,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                     style={styles.previewFoto}
                     resizeMode="cover"
                   />
-
                   <TouchableOpacity
                     style={styles.removerFoto}
                     onPress={() => setImagemAtualizacao(null)}
@@ -1007,7 +936,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   activeOpacity={0.7}
                 >
                   <Text style={{ fontSize: 30 }}>📷</Text>
-
                   <Text
                     style={[
                       styles.textoSelecionarFoto,
@@ -1016,7 +944,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   >
                     Selecionar foto
                   </Text>
-
                   <Text
                     style={[
                       styles.ajudaFoto,
@@ -1027,9 +954,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   </Text>
                 </TouchableOpacity>
               )}
-
               {/* BOTÕES */}
-
               <TouchableOpacity
                 style={[
                   styles.botaoSalvar,
@@ -1052,7 +977,6 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   </Text>
                 )}
               </TouchableOpacity>
-
               <TouchableOpacity
                 style={styles.botaoCancelar}
                 onPress={fecharModalAtualizacao}
@@ -1074,66 +998,54 @@ export default function DetalhesOcorrenciaAdminScreen() {
     </SafeAreaView>
   );
 }
-
 // =====================================================
 // ESTILOS
 // =====================================================
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-
   scroll: {
     padding: 16,
     paddingBottom: 30,
   },
-
   tituloSecao: {
     fontSize: 18,
     fontWeight: "bold",
     marginBottom: 12,
   },
-
   card: {
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
   },
-
   textoInfo: {
     fontSize: 13,
     marginBottom: 6,
   },
-
   negrito: {
     fontWeight: "bold",
   },
-
   labelFoto: {
     fontWeight: "bold",
     marginTop: 10,
     marginBottom: 5,
   },
-
   statusAtualContainer: {
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 5,
   },
-
   statusPonto: {
     width: 10,
     height: 10,
     borderRadius: 5,
     marginRight: 8,
   },
-
   statusAtualTexto: {
     fontSize: 14,
     fontWeight: "bold",
   },
-
   botaoAtualizar: {
     flexDirection: "row",
     alignItems: "center",
@@ -1143,16 +1055,13 @@ const styles = StyleSheet.create({
     marginTop: 8,
     gap: 8,
   },
-
   iconeBotaoAtualizar: {
     fontSize: 16,
   },
-
   textoBotaoAtualizar: {
     fontSize: 14,
     fontWeight: "bold",
   },
-
   boxFoto: {
     width: "100%",
     height: 140,
@@ -1162,20 +1071,16 @@ const styles = StyleSheet.create({
     marginTop: 6,
     overflow: "hidden",
   },
-
   textoFoto: {
     fontStyle: "italic",
     fontSize: 12,
   },
-
   imagemPreview: {
     width: "100%",
     height: "100%",
     resizeMode: "cover",
   },
-
   // ACCORDION
-
   accordionHeader: {
     borderRadius: 10,
     borderWidth: 1,
@@ -1183,13 +1088,11 @@ const styles = StyleSheet.create({
     marginTop: 22,
     marginBottom: 10,
   },
-
   accordionTituloContainer: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-
   iconeHistorico: {
     width: 38,
     height: 38,
@@ -1198,23 +1101,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-
   tituloAccordion: {
     fontSize: 14,
     fontWeight: "bold",
   },
-
   subtituloAccordion: {
     fontSize: 11,
     marginTop: 3,
   },
-
   accordionDireita: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-
   contadorHistorico: {
     minWidth: 23,
     height: 23,
@@ -1223,29 +1122,23 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 6,
   },
-
   textoContador: {
     fontSize: 11,
     fontWeight: "bold",
   },
-
   // TIMELINE
-
   historicoContainer: {
     marginTop: 10,
     marginBottom: 5,
   },
-
   itemHistorico: {
     flexDirection: "row",
     minHeight: 100,
   },
-
   timeline: {
     width: 24,
     alignItems: "center",
   },
-
   timelinePonto: {
     width: 13,
     height: 13,
@@ -1253,13 +1146,11 @@ const styles = StyleSheet.create({
     marginTop: 15,
     zIndex: 1,
   },
-
   timelineLinha: {
     width: 2,
     flex: 1,
     marginTop: -1,
   },
-
   historicoConteudo: {
     flex: 1,
     borderWidth: 1,
@@ -1267,7 +1158,6 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 15,
   },
-
   historicoCabecalho: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1276,80 +1166,64 @@ const styles = StyleSheet.create({
     gap: 5,
     marginBottom: 10,
   },
-
   badgeStatusHistorico: {
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 6,
   },
-
   statusHistorico: {
     fontSize: 11,
     fontWeight: "bold",
   },
-
   dataHistorico: {
     fontSize: 10,
   },
-
   descricaoHistorico: {
     fontSize: 13,
     lineHeight: 20,
     marginBottom: 10,
   },
-
   responsavelHistorico: {
     fontSize: 11,
     fontWeight: "500",
   },
-
   fotoHistoricoContainer: {
     marginTop: 12,
   },
-
   fotoHistorico: {
     width: "100%",
     height: 150,
     borderRadius: 8,
   },
-
   legendaFotoHistorico: {
     fontSize: 10,
     marginTop: 5,
   },
-
   // AVALIAÇÕES
-
   labelAvaliacoes: {
     fontWeight: "bold",
     marginTop: 20,
     textAlign: "center",
   },
-
   avaliacoesContainer: {
     flexDirection: "row",
     justifyContent: "space-around",
     marginTop: 8,
   },
-
   avaliacaoBox: {
     alignItems: "center",
     flexDirection: "row",
     gap: 4,
   },
-
   textoResolvido: {
     fontSize: 11,
     fontWeight: "bold",
   },
-
   textoNaoResolvido: {
     fontSize: 11,
     fontWeight: "bold",
   },
-
   // FOOTER
-
   footer: {
     height: 60,
     flexDirection: "row",
@@ -1357,26 +1231,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderTopWidth: 1,
   },
-
   itemFooter: {
     alignItems: "center",
   },
-
   iconeFooter: {
     fontSize: 18,
   },
-
   labelFooter: {
     fontSize: 11,
     marginTop: 2,
   },
-
   ativoFooter: {
     fontWeight: "bold",
   },
-
   // PICKER
-
   pickerContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -1386,50 +1254,56 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     marginTop: 5,
   },
-
+  prazoContainer: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    marginTop: 5,
+  },
+  prazoTexto: {
+    fontSize: 14,
+    fontWeight: "bold",
+  },
+  prazoAjuda: {
+    fontSize: 11,
+    marginTop: 4,
+  },
   // MODAL
-
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.55)",
     justifyContent: "center",
     padding: 18,
   },
-
   modalContainer: {
     borderRadius: 16,
     padding: 20,
     maxHeight: "90%",
   },
-
   modalCabecalho: {
     flexDirection: "row",
     alignItems: "flex-start",
     marginBottom: 22,
   },
-
   modalTitulo: {
     fontSize: 20,
     fontWeight: "bold",
   },
-
   modalSubtitulo: {
     fontSize: 12,
     marginTop: 5,
   },
-
   botaoFecharModal: {
     paddingHorizontal: 5,
     marginLeft: 10,
   },
-
   labelModal: {
     fontSize: 13,
     fontWeight: "bold",
     marginBottom: 7,
     marginTop: 12,
   },
-
   inputDescricao: {
     borderWidth: 1,
     borderRadius: 9,
@@ -1437,15 +1311,12 @@ const styles = StyleSheet.create({
     minHeight: 115,
     fontSize: 13,
   },
-
   contadorCaracteres: {
     textAlign: "right",
     fontSize: 10,
     marginTop: 5,
   },
-
   // FOTO DO MODAL
-
   botaoSelecionarFoto: {
     borderWidth: 1,
     borderStyle: "dashed",
@@ -1454,42 +1325,34 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 5,
   },
-
   textoSelecionarFoto: {
     fontSize: 13,
     fontWeight: "bold",
     marginTop: 8,
   },
-
   ajudaFoto: {
     fontSize: 11,
     marginTop: 4,
     textAlign: "center",
   },
-
   previewFotoContainer: {
     marginTop: 5,
   },
-
   previewFoto: {
     width: "100%",
     height: 180,
     borderRadius: 9,
   },
-
   removerFoto: {
     alignSelf: "flex-end",
     paddingVertical: 9,
   },
-
   textoRemoverFoto: {
     color: "#D9534F",
     fontSize: 12,
     fontWeight: "bold",
   },
-
   // BOTÕES DO MODAL
-
   botaoSalvar: {
     borderRadius: 9,
     paddingVertical: 14,
@@ -1497,18 +1360,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 22,
   },
-
   textoBotaoSalvar: {
     fontSize: 14,
     fontWeight: "bold",
   },
-
   botaoCancelar: {
     alignItems: "center",
     paddingVertical: 13,
     marginBottom: 5,
   },
-
   textoCancelar: {
     fontSize: 13,
     fontWeight: "bold",
