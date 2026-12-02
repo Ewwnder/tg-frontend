@@ -3,6 +3,7 @@ import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   ScrollView,
   StyleSheet,
@@ -11,9 +12,14 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { listarCategorias } from "../services/categoriaService";
-import { cadastrarOcorrencia } from "../services/ocorrenciaService";
+import {
+  cadastrarOcorrencia,
+  buscarSugestoesOcorrenciasProximas,
+  OcorrenciaProximasSugestaoResponse,
+} from "../services/ocorrenciaService";
 import HeaderComLogout from "@/components/HeaderComLogout";
 import { useTheme } from "../context/ThemeContext";
 
@@ -32,14 +38,66 @@ export default function RegistrarOcorrenciaScreen() {
   const [bairro, setBairro] = useState("Centro");
   const [cidade, setCidade] = useState("Itu");
   const [estado, setEstado] = useState("SP");
+  const [buscaRua, setBuscaRua] = useState("");
+  const [buscandoRua, setBuscandoRua] = useState(false);
+
+  const [regiaoMapa, setRegiaoMapa] = useState({
+    latitude: -23.290938,
+    longitude: -47.298299,
+    latitudeDelta: 0.008,
+    longitudeDelta: 0.008,
+  });
+
   const [descricao, setDescricao] = useState("");
   const [imagemUri, setImagemUri] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [obtendoLocalizacao, setObtendoLocalizacao] = useState(false);
 
+  const [sugestoesProximas, setSugestoesProximas] = useState<
+    OcorrenciaProximasSugestaoResponse[]
+  >([]);
+  const [carregandoSugestoes, setCarregandoSugestoes] = useState(false);
+
   useEffect(() => {
     carregarCategorias();
   }, []);
+
+  useEffect(() => {
+    const latNum = parseFloat(latitude);
+    const lonNum = parseFloat(longitude);
+    if (!categoriaSelecionadaId || Number.isNaN(latNum) || Number.isNaN(lonNum)) {
+      setSugestoesProximas([]);
+      return;
+    }
+
+    let ativo = true;
+    const timer = setTimeout(async () => {
+      setCarregandoSugestoes(true);
+      try {
+        const lista = await buscarSugestoesOcorrenciasProximas({
+          categoriaId: categoriaSelecionadaId,
+          latitude: latNum,
+          longitude: lonNum,
+        });
+        if (ativo) {
+          setSugestoesProximas(lista);
+        }
+      } catch {
+        if (ativo) {
+          setSugestoesProximas([]);
+        }
+      } finally {
+        if (ativo) {
+          setCarregandoSugestoes(false);
+        }
+      }
+    }, 450);
+
+    return () => {
+      ativo = false;
+      clearTimeout(timer);
+    };
+  }, [categoriaSelecionadaId, latitude, longitude]);
 
   const carregarCategorias = async () => {
     try {
@@ -51,11 +109,47 @@ export default function RegistrarOcorrenciaScreen() {
     }
   };
 
+  const atualizarCoordenadasEBuscaReversa = async (
+    lat: number,
+    lon: number,
+    centralizarMapa = true,
+  ) => {
+    setLatitude(lat.toString());
+    setLongitude(lon.toString());
+
+    if (centralizarMapa) {
+      setRegiaoMapa((prev) => ({
+        ...prev,
+        latitude: lat,
+        longitude: lon,
+      }));
+    }
+
+    try {
+      const enderecos = await Location.reverseGeocodeAsync({
+        latitude: lat,
+        longitude: lon,
+      });
+
+      if (enderecos && enderecos.length > 0) {
+        const endereco = enderecos[0];
+        if (endereco.street) setLogradouro(endereco.street);
+        if (endereco.district || endereco.subregion) {
+          setBairro(endereco.district || endereco.subregion || "");
+        }
+        if (endereco.city) setCidade(endereco.city);
+        if (endereco.region) setEstado(endereco.region);
+      }
+    } catch (e) {
+      console.log("Erro no reverseGeocode:", e);
+    }
+  };
+
   const obterLocalizacaoAtual = async () => {
     setObtendoLocalizacao(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      
+
       if (status !== "granted") {
         alert("Precisamos de permissão para acessar a sua localização!");
         setObtendoLocalizacao(false);
@@ -66,24 +160,11 @@ export default function RegistrarOcorrenciaScreen() {
         accuracy: Location.Accuracy.High,
       });
 
-      const lat = localizacao.coords.latitude;
-      const lon = localizacao.coords.longitude;
-
-      setLatitude(lat.toString());
-      setLongitude(lon.toString());
-
-      const enderecos = await Location.reverseGeocodeAsync({
-        latitude: lat,
-        longitude: lon,
-      });
-
-      if (enderecos && enderecos.length > 0) {
-        const endereco = enderecos[0];
-        if (endereco.street) setLogradouro(endereco.street);
-        if (endereco.district || endereco.subregion) setBairro(endereco.district || endereco.subregion || "");
-        if (endereco.city) setCidade(endereco.city);
-        if (endereco.region) setEstado(endereco.region);
-      }
+      await atualizarCoordenadasEBuscaReversa(
+        localizacao.coords.latitude,
+        localizacao.coords.longitude,
+        true,
+      );
 
       alert("Localização obtida com sucesso!");
     } catch (error: any) {
@@ -91,6 +172,39 @@ export default function RegistrarOcorrenciaScreen() {
       console.log(error);
     } finally {
       setObtendoLocalizacao(false);
+    }
+  };
+
+  const buscarEnderecoNoMapa = async () => {
+    const consulta = buscaRua.trim();
+    if (!consulta) {
+      alert("Digite o nome da rua ou endereço para buscar.");
+      return;
+    }
+
+    setBuscandoRua(true);
+    try {
+      const termoCompleto = consulta.toLowerCase().includes("itu")
+        ? consulta
+        : `${consulta}, Itu, SP, Brasil`;
+
+      const resultados = await Location.geocodeAsync(termoCompleto);
+      if (!resultados || resultados.length === 0) {
+        alert("Não encontramos esse endereço no mapa.");
+        return;
+      }
+
+      const primeiro = resultados[0];
+      setLogradouro(consulta);
+      await atualizarCoordenadasEBuscaReversa(
+        primeiro.latitude,
+        primeiro.longitude,
+        true,
+      );
+    } catch {
+      alert("Erro ao buscar endereço no mapa.");
+    } finally {
+      setBuscandoRua(false);
     }
   };
 
@@ -144,22 +258,36 @@ export default function RegistrarOcorrenciaScreen() {
     }
   };
 
+  const latMarcador = Number.isNaN(parseFloat(latitude))
+    ? -23.290938
+    : parseFloat(latitude);
+  const lonMarcador = Number.isNaN(parseFloat(longitude))
+    ? -47.298299
+    : parseFloat(longitude);
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <HeaderComLogout />
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>➕ Registrar Ocorrência</Text>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>
+          ➕ Registrar Ocorrência
+        </Text>
 
         <Text style={[styles.label, { color: colors.textoPrincipal }]}>Categoria:</Text>
 
         <TouchableOpacity
-          style={[styles.inputSeletor, { backgroundColor: colors.superficie, borderColor: colors.borda }]}
+          style={[
+            styles.inputSeletor,
+            { backgroundColor: colors.superficie, borderColor: colors.borda },
+          ]}
           onPress={() => setMostrarListaCategorias(!mostrarListaCategorias)}
         >
           <Text
             style={{
-              color: categoriaSelecionadaNome ? colors.textoPrincipal : colors.textoSecundario,
+              color: categoriaSelecionadaNome
+                ? colors.textoPrincipal
+                : colors.textoSecundario,
               fontSize: 14,
             }}
           >
@@ -169,9 +297,20 @@ export default function RegistrarOcorrenciaScreen() {
         </TouchableOpacity>
 
         {mostrarListaCategorias && (
-          <View style={[styles.containerDropdown, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+          <View
+            style={[
+              styles.containerDropdown,
+              { backgroundColor: colors.superficie, borderColor: colors.borda },
+            ]}
+          >
             {categorias.length === 0 ? (
-              <Text style={{ padding: 10, color: colors.textoSecundario, fontSize: 13 }}>
+              <Text
+                style={{
+                  padding: 10,
+                  color: colors.textoSecundario,
+                  fontSize: 13,
+                }}
+              >
                 Nenhuma categoria disponível
               </Text>
             ) : (
@@ -196,26 +335,157 @@ export default function RegistrarOcorrenciaScreen() {
 
         <Text style={[styles.label, { color: colors.textoPrincipal }]}>Descrição:</Text>
         <TextInput
-          style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.superficie,
+              color: colors.textoPrincipal,
+              borderColor: colors.borda,
+            },
+          ]}
           placeholder="Descreva o problema"
           placeholderTextColor={colors.textoSecundario}
           value={descricao}
           onChangeText={setDescricao}
         />
 
-        <TouchableOpacity 
-          style={[styles.botaoLocalizacao, { backgroundColor: colors.secundarioFundo }, obtendoLocalizacao && { opacity: 0.7 }]}
+        <Text style={[styles.label, { color: colors.textoPrincipal }]}>
+          Buscar rua ou ajustar pino no mapa:
+        </Text>
+        <View style={styles.linhaBusca}>
+          <TextInput
+            style={[
+              styles.inputBusca,
+              {
+                backgroundColor: colors.superficie,
+                color: colors.textoPrincipal,
+                borderColor: colors.borda,
+              },
+            ]}
+            placeholder="Ex.: Rua Santa Rita, 120"
+            placeholderTextColor={colors.textoSecundario}
+            value={buscaRua}
+            onChangeText={setBuscaRua}
+          />
+          <TouchableOpacity
+            style={[styles.botaoBuscar, { backgroundColor: colors.primario }]}
+            onPress={buscarEnderecoNoMapa}
+            disabled={buscandoRua}
+          >
+            <Text style={[styles.textoBotaoBuscar, { color: colors.textoPrimario }]}>
+              {buscandoRua ? "..." : "Buscar"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={[styles.mapaWrapper, { borderColor: colors.borda }]}>
+          <MapView
+            provider={PROVIDER_GOOGLE}
+            style={styles.mapa}
+            region={regiaoMapa}
+            onPress={(e) =>
+              atualizarCoordenadasEBuscaReversa(
+                e.nativeEvent.coordinate.latitude,
+                e.nativeEvent.coordinate.longitude,
+                false,
+              )
+            }
+          >
+            <Marker
+              coordinate={{ latitude: latMarcador, longitude: lonMarcador }}
+              draggable
+              onDragEnd={(e) =>
+                atualizarCoordenadasEBuscaReversa(
+                  e.nativeEvent.coordinate.latitude,
+                  e.nativeEvent.coordinate.longitude,
+                  false,
+                )
+              }
+            />
+          </MapView>
+        </View>
+
+        <TouchableOpacity
+          style={[
+            styles.botaoLocalizacao,
+            { backgroundColor: colors.secundarioFundo },
+            obtendoLocalizacao && { opacity: 0.7 },
+          ]}
           onPress={obterLocalizacaoAtual}
           disabled={obtendoLocalizacao}
         >
-          <Text style={[styles.textoBotaoLocalizacao, { color: colors.secundarioTexto }]}>
-            {obtendoLocalizacao ? "Obtendo localização..." : "Usar Localização Atual"}
+          <Text
+            style={[
+              styles.textoBotaoLocalizacao,
+              { color: colors.secundarioTexto },
+            ]}
+          >
+            {obtendoLocalizacao
+              ? "Obtendo localização..."
+              : "Usar Localização Atual"}
           </Text>
         </TouchableOpacity>
 
+        {carregandoSugestoes ? (
+          <View style={styles.caixaSugestoes}>
+            <ActivityIndicator size="small" color={colors.primario} />
+            <Text style={{ color: colors.textoSecundario, fontSize: 12 }}>
+              Verificando ocorrências próximas...
+            </Text>
+          </View>
+        ) : (
+          sugestoesProximas.length > 0 && (
+            <View
+              style={[
+                styles.caixaSugestoes,
+                {
+                  backgroundColor: colors.superficie,
+                  borderColor: colors.borda,
+                },
+              ]}
+            >
+              <Text style={[styles.tituloSugestoes, { color: colors.textoPrincipal }]}>
+                ⚠️ Ocorrências próximas já registradas ({sugestoesProximas.length}):
+              </Text>
+              {sugestoesProximas.map((sug) => (
+                <TouchableOpacity
+                  key={sug.id}
+                  style={[styles.itemSugestao, { borderBottomColor: colors.borda }]}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/detalhes-ocorrencia" as any,
+                      params: { id: sug.id },
+                    })
+                  }
+                >
+                  <Text style={[styles.sugestaoTopo, { color: colors.textoPrincipal }]}>
+                    {sug.categoriaNome} • {sug.distancia} • {sug.status}
+                  </Text>
+                  <Text style={[styles.sugestaoEndereco, { color: colors.textoSecundario }]}>
+                    {sug.enderecoCompleto}
+                  </Text>
+                  <Text
+                    style={[styles.sugestaoDescricao, { color: colors.textoSecundario }]}
+                    numberOfLines={2}
+                  >
+                    {sug.descricao}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )
+        )}
+
         <Text style={[styles.label, { color: colors.textoPrincipal }]}>Latitude:</Text>
         <TextInput
-          style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.superficie,
+              color: colors.textoPrincipal,
+              borderColor: colors.borda,
+            },
+          ]}
           value={latitude}
           onChangeText={setLatitude}
           placeholderTextColor={colors.textoSecundario}
@@ -223,7 +493,14 @@ export default function RegistrarOcorrenciaScreen() {
 
         <Text style={[styles.label, { color: colors.textoPrincipal }]}>Longitude:</Text>
         <TextInput
-          style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.superficie,
+              color: colors.textoPrincipal,
+              borderColor: colors.borda,
+            },
+          ]}
           value={longitude}
           onChangeText={setLongitude}
           placeholderTextColor={colors.textoSecundario}
@@ -231,26 +508,47 @@ export default function RegistrarOcorrenciaScreen() {
 
         <Text style={[styles.label, { color: colors.textoPrincipal }]}>Logradouro:</Text>
         <TextInput
-          style={[styles.input, { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda }]}
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.superficie,
+              color: colors.textoPrincipal,
+              borderColor: colors.borda,
+            },
+          ]}
           value={logradouro}
           onChangeText={setLogradouro}
           placeholderTextColor={colors.textoSecundario}
         />
 
-        <Text style={[styles.label, { color: colors.textoPrincipal }]}>Foto:</Text>
-        <TouchableOpacity style={[styles.boxFoto, { backgroundColor: colors.superficie, borderColor: colors.borda }]} onPress={tirarFoto}>
+        <Text style={[styles.label, { color: colors.textoPrincipal }]}>
+          Foto (opcional):
+        </Text>
+        <TouchableOpacity
+          style={[
+            styles.boxFoto,
+            { backgroundColor: colors.superficie, borderColor: colors.borda },
+          ]}
+          onPress={tirarFoto}
+        >
           {imagemUri ? (
             <Image source={{ uri: imagemUri }} style={styles.imagemPreview} />
           ) : (
             <>
               <Text style={styles.iconeSeta}>⬆️</Text>
-              <Text style={[styles.textoFoto, { color: colors.textoPrincipal }]}>Tirar foto ou enviar</Text>
+              <Text style={[styles.textoFoto, { color: colors.textoPrincipal }]}>
+                Tirar foto ou enviar (opcional)
+              </Text>
             </>
           )}
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.botaoEnviar, { backgroundColor: colors.primario }, carregando && { opacity: 0.7 }]}
+          style={[
+            styles.botaoEnviar,
+            { backgroundColor: colors.primario },
+            carregando && { opacity: 0.7 },
+          ]}
           disabled={carregando}
           onPress={handleEnviar}
         >
@@ -264,23 +562,10 @@ export default function RegistrarOcorrenciaScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scroll: {
-    padding: 16,
-    paddingBottom: 30,
-  },
-  tituloSecao: {
-    fontSize: 20,
-    fontWeight: "bold",
-    marginBottom: 16,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: "bold",
-    marginBottom: 6,
-  },
+  container: { flex: 1 },
+  scroll: { padding: 16, paddingBottom: 30 },
+  tituloSecao: { fontSize: 20, fontWeight: "bold", marginBottom: 16 },
+  label: { fontSize: 14, fontWeight: "bold", marginBottom: 6 },
   input: {
     borderWidth: 1,
     borderRadius: 8,
@@ -306,20 +591,55 @@ const styles = StyleSheet.create({
     marginTop: -10,
     overflow: "hidden",
   },
-  itemDropdown: {
-    padding: 12,
-    borderBottomWidth: 1,
+  itemDropdown: { padding: 12, borderBottomWidth: 1 },
+  linhaBusca: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 12,
+    alignItems: "center",
   },
+  inputBusca: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  botaoBuscar: {
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    justifyContent: "center",
+  },
+  textoBotaoBuscar: { fontWeight: "bold", fontSize: 13 },
+  mapaWrapper: {
+    height: 190,
+    borderWidth: 1,
+    borderRadius: 8,
+    overflow: "hidden",
+    marginBottom: 12,
+  },
+  mapa: { width: "100%", height: "100%" },
   botaoLocalizacao: {
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: "center",
     marginBottom: 14,
   },
-  textoBotaoLocalizacao: {
-    fontSize: 14,
-    fontWeight: "bold",
+  textoBotaoLocalizacao: { fontSize: 14, fontWeight: "bold" },
+  caixaSugestoes: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 14,
+    gap: 8,
   },
+  tituloSugestoes: { fontWeight: "bold", fontSize: 13 },
+  itemSugestao: { paddingVertical: 8, borderBottomWidth: 1, gap: 2 },
+  sugestaoTopo: { fontWeight: "bold", fontSize: 12 },
+  sugestaoEndereco: { fontSize: 12 },
+  sugestaoDescricao: { fontSize: 12 },
   boxFoto: {
     borderWidth: 1,
     borderStyle: "dashed",
@@ -330,25 +650,9 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     overflow: "hidden",
   },
-  iconeSeta: {
-    fontSize: 28,
-    marginBottom: 4,
-  },
-  textoFoto: {
-    fontWeight: "bold",
-  },
-  imagemPreview: {
-    width: "100%",
-    height: "100%",
-    resizeMode: "cover",
-  },
-  botaoEnviar: {
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
-  textoEnviar: {
-    fontSize: 16,
-    fontWeight: "bold",
-  },
+  iconeSeta: { fontSize: 28, marginBottom: 4 },
+  textoFoto: { fontWeight: "bold" },
+  imagemPreview: { width: "100%", height: "100%", resizeMode: "cover" },
+  botaoEnviar: { borderRadius: 8, paddingVertical: 14, alignItems: "center" },
+  textoEnviar: { fontSize: 16, fontWeight: "bold" },
 });

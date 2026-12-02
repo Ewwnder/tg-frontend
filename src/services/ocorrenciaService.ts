@@ -1,8 +1,6 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File } from "expo-file-system";
-import { fetch } from "expo/fetch";
 
-import { API_URL } from "./api";
+import { apiFetch } from "./api";
 
 export interface OcorrenciaCriarRequest {
   categoriaId: string;
@@ -41,11 +39,30 @@ export interface OcorrenciaListagemResponse {
   nomeRua: string;
 }
 
+export interface AtualizarOcorrenciaPayload {
+  novoStatus: string;
+  descricaoAtualizacao: string;
+  fotoUri?: string;
+}
+
+export interface SugestaoOcorrenciaProximaRequest {
+  categoriaId: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface OcorrenciaProximasSugestaoResponse {
+  id: string;
+  categoriaNome: string;
+  descricao: string;
+  enderecoCompleto: string;
+  distancia: string;
+  status: string;
+}
+
 export async function cadastrarOcorrencia(
   dados: OcorrenciaCriarRequest,
 ): Promise<string> {
-  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
-
   const formData = new FormData();
   const ocorrenciaJson = {
     categoriaId: dados.categoriaId,
@@ -67,15 +84,12 @@ export async function cadastrarOcorrencia(
 
   if (dados.fotoUri) {
     const arquivo = new File(dados.fotoUri);
-    formData.append("foto", arquivo);
+    formData.append("foto", arquivo as any);
   }
 
-  const response = await fetch(`${API_URL}/ocorrencia`, {
+  const response = await apiFetch("/ocorrencia", {
     method: "POST",
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: formData,
+    body: formData as any,
   });
 
   if (!response.ok) {
@@ -89,8 +103,6 @@ export async function cadastrarOcorrencia(
 export async function listarOcorrencias(
   filtros: FiltrosOcorrencia = {},
 ): Promise<Pagina<OcorrenciaListagemResponse>> {
-  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
-
   const params = new URLSearchParams();
 
   params.append("page", String(filtros.page ?? 0));
@@ -108,11 +120,7 @@ export async function listarOcorrencias(
     params.append("feitosPorMim", "true");
   }
 
-  const response = await fetch(`${API_URL}/ocorrencia?${params.toString()}`, {
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
+  const response = await apiFetch(`/ocorrencia?${params.toString()}`);
 
   if (!response.ok) {
     throw new Error("Erro ao listar ocorrências.");
@@ -125,13 +133,10 @@ export async function buscarOcorrenciasProximas(
   latitude: string,
   longitude: string,
 ): Promise<any[]> {
-  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
-
-  const response = await fetch(`${API_URL}/ocorrencia/proximas`, {
+  const response = await apiFetch("/ocorrencia/proximas", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify({ latitude, longitude }),
   });
@@ -144,14 +149,36 @@ export async function buscarOcorrenciasProximas(
   return await response.json();
 }
 
-export async function buscarOcorrenciaPorId(id: string): Promise<any> {
-  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
+export async function buscarSugestoesOcorrenciasProximas(
+  dados: SugestaoOcorrenciaProximaRequest,
+): Promise<OcorrenciaProximasSugestaoResponse[]> {
+  const response = await apiFetch("/ocorrencia/proximas/sugestao", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      categoriaId: dados.categoriaId,
+      latitude: Number(dados.latitude),
+      longitude: Number(dados.longitude),
+    }),
+  });
 
-  const response = await fetch(`${API_URL}/ocorrencia/${id}`, {
+  if (!response.ok) {
+    const erroTexto = await response.text();
+    throw new Error(
+      erroTexto || "Erro ao buscar sugestões de ocorrências próximas.",
+    );
+  }
+
+  return await response.json();
+}
+
+export async function buscarOcorrenciaPorId(id: string): Promise<any> {
+  const response = await apiFetch(`/ocorrencia/${id}`, {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
 
@@ -167,15 +194,12 @@ export async function avaliarOcorrencia(
   ocorrenciaId: string,
   tipoAvaliacao: string,
 ): Promise<void> {
-  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
-
-  const response = await fetch(
-    `${API_URL}/ocorrencia/${ocorrenciaId}/avaliar?tipoAvaliacao=${tipoAvaliacao}`,
+  const response = await apiFetch(
+    `/ocorrencia/${ocorrenciaId}/avaliar?tipoAvaliacao=${encodeURIComponent(tipoAvaliacao)}`,
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ tipoAvaliacao }),
     },
@@ -187,24 +211,51 @@ export async function avaliarOcorrencia(
   }
 }
 
-export async function atualizarStatusOcorrencia(
+export async function atualizarOcorrencia(
   ocorrenciaId: string,
-  novoStatus: string,
+  dados: AtualizarOcorrenciaPayload,
 ): Promise<void> {
-  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
+  const formData = new FormData();
+  const atualizacaoJson = {
+    novoStatus: dados.novoStatus,
+    descricaoAtualizacao: dados.descricaoAtualizacao,
+  };
 
-  const response = await fetch(
-    `${API_URL}/ocorrencia/${ocorrenciaId}?novoStatus=${encodeURIComponent(novoStatus)}`,
+  const atualizacaoBlob = new Blob([JSON.stringify(atualizacaoJson)], {
+    type: "application/json",
+  });
+
+  formData.append("ocorrenciaAtualizacao", atualizacaoBlob);
+
+  if (dados.fotoUri) {
+    const arquivo = new File(dados.fotoUri);
+    formData.append("foto", arquivo as any);
+  }
+
+  const response = await apiFetch(`/ocorrencia/${ocorrenciaId}`, {
+    method: "PUT",
+    body: formData as any,
+  });
+
+  if (!response.ok) {
+    const erroTexto = await response.text();
+    throw new Error(erroTexto || "Erro ao atualizar ocorrência.");
+  }
+}
+
+export async function atualizarGrauCriticidadeOcorrencia(
+  ocorrenciaId: string,
+  novoGrau: string,
+): Promise<void> {
+  const response = await apiFetch(
+    `/ocorrencia/${ocorrenciaId}?novoGrau=${encodeURIComponent(novoGrau)}`,
     {
       method: "PUT",
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
     },
   );
 
   if (!response.ok) {
     const erroTexto = await response.text();
-    throw new Error(erroTexto || "Erro ao atualizar status da ocorrência.");
+    throw new Error(erroTexto || "Erro ao atualizar grau de criticidade.");
   }
 }

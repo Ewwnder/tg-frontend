@@ -1,7 +1,7 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useTheme } from "../context/ThemeContext";
+import { limparSessaoStorage } from "../services/api";
 
 export default function HeaderComLogout() {
   const router = useRouter();
@@ -9,7 +9,7 @@ export default function HeaderComLogout() {
 
   const lidarComLogout = async () => {
     try {
-      await AsyncStorage.removeItem("@avisa_ai_access_token");
+      await limparSessaoStorage();
       router.replace("/" as any);
     } catch (error) {
       console.error("Erro ao realizar logout:", error);
@@ -18,7 +18,6 @@ export default function HeaderComLogout() {
 
   return (
     <View style={[styles.header, { backgroundColor: colors.primario }]}>
-      {/* Canto esquerdo */}
       <TouchableOpacity onPress={lidarComLogout} style={styles.botaoLogout}>
         <Image
           source={require("../assets/images/logout.png")}
@@ -27,14 +26,12 @@ export default function HeaderComLogout() {
         />
       </TouchableOpacity>
 
-      {/* Centro */}
       <Image
         source={require("../assets/images/LogoAvisaAi.png")}
         style={styles.logo}
         resizeMode="contain"
       />
 
-      {/* Canto direito */}
       <TouchableOpacity onPress={toggleTheme} style={styles.botaoTema}>
         <Text style={styles.iconeTema}>{isDarkMode ? "☀️" : "🌙"}</Text>
       </TouchableOpacity>
@@ -50,7 +47,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     position: "relative",
   },
-
   botaoLogout: {
     position: "absolute",
     left: 16,
@@ -59,17 +55,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 4,
   },
-
   logout: {
     width: 30,
     height: 30,
   },
-
   logo: {
     width: 160,
     height: 55,
   },
-
   botaoTema: {
     position: "absolute",
     right: 16,
@@ -78,7 +71,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 6,
   },
-
   iconeTema: {
     fontSize: 20,
   },
