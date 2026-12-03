@@ -79,7 +79,7 @@ export async function apiFetch(
   } as any);
 
   if (
-    response.status === 401 &&
+    response.status === 403 &&
     retryOnUnauthorized &&
     !url.endsWith("/auth/refresh")
   ) {

@@ -14,10 +14,10 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { listarCategorias } from "../services/categoriaService";
-import { listarOcorrencias } from "../services/ocorrenciaService";
 import HeaderComLogout from "@/components/HeaderComLogout";
 import { useTheme } from "../context/ThemeContext";
+import { listarCategorias } from "../services/categoriaService";
+import { listarOcorrencias } from "../services/ocorrenciaService";
 
 interface Ocorrencia {
   codigoOcorrencia: string;
@@ -270,7 +270,7 @@ export default function ListarOcorrenciasScreen() {
                   <Picker.Item
                     key={cat.id}
                     label={cat.nome}
-                    value={cat.nome}
+                    value={cat.id}
                     color={colors.textoPrincipal}
                   />
                 ))}

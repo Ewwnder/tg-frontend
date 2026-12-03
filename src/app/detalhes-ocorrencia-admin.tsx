@@ -1,3 +1,4 @@
+import HeaderComLogout from "@/components/HeaderComLogout";
 import { Picker } from "@react-native-picker/picker";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -18,12 +19,12 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  atualizarStatusOcorrencia,
-  buscarOcorrenciaPorId,
-} from "../services/ocorrenciaService";
-import HeaderComLogout from "@/components/HeaderComLogout";
 import { useTheme } from "../context/ThemeContext";
+import {
+  atualizarGrauCriticidadeOcorrencia,
+  atualizarOcorrencia,
+  buscarOcorrenciaPorId
+} from "../services/ocorrenciaService";
 // =====================================================
 // TIPOS E DADOS FICTÍCIOS
 // =====================================================
@@ -96,7 +97,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
   const ocorrenciaId = (params.id as string) || "1";
   const [ocorrencia, setOcorrencia] = useState<any>(null);
   const [carregando, setCarregando] = useState(true);
-  const [grauCriticidade, setGrauCriticidade] = useState<GrauCriticidade>("MEDIO");
+  const [grauCriticidade, setGrauCriticidade] = useState<GrauCriticidade>("BAIXO");
   // Histórico
   const [historico, setHistorico] = useState<HistoricoItem[]>(historicoInicial);
   const [historicoAberto, setHistoricoAberto] = useState(false);
@@ -152,6 +153,17 @@ export default function DetalhesOcorrenciaAdminScreen() {
     }
     return "PENDENTE";
   };
+
+  const handleGrauCriticidade = async (grau: GrauCriticidade) => {
+  if (!ocorrencia?.codigoOcorrencia) return;
+
+  try {
+    await atualizarGrauCriticidadeOcorrencia(ocorrencia.codigoOcorrencia, grau);
+  } catch (error) {
+    console.error("Erro ao atualizar grau de criticidade:", error);
+  }
+};
+
   const formatarStatus = (status: string) => {
     switch (status) {
       case "PENDENTE":
@@ -222,6 +234,23 @@ export default function DetalhesOcorrenciaAdminScreen() {
       Alert.alert("Erro", "Não foi possível selecionar a imagem.");
     }
   };
+  const formatarData = (dataIso: Date) => {
+    if (!dataIso) return "11/04/2025, 11:39"; // Fallback caso venha nulo
+
+    const data = new Date(dataIso);
+    
+    // Verifica se a data é válida
+    if (isNaN(data.getTime())) return dataIso;
+
+    return new Intl.DateTimeFormat('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(data);
+  };
+
   // =================================================
   // REGISTRAR ATUALIZAÇÃO
   // =================================================
@@ -247,7 +276,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
       setSalvando(true);
       // Mantém a integração com o serviço existente.
       // Atualmente, ele recebe somente o novo status.
-      await atualizarStatusOcorrencia(ocorrenciaId, novoStatus);
+      await atualizarOcorrencia(ocorrenciaId, novoStatus);
       // Data e horário locais
       const agora = new Date();
       const data = agora.toLocaleDateString("pt-BR");
@@ -337,7 +366,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 >
                   Código:
                 </Text>{" "}
-                #{ocorrencia?.id?.substring(0, 5) || "01246"}{" "}
+                #{ocorrencia.codigoOcorrencia.substring(0, 5) || "01246"}{" "}
                 <Text
                   style={[styles.negrito, { color: colors.textoPrincipal }]}
                 >
@@ -353,7 +382,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 >
                   Data de Envio:
                 </Text>{" "}
-                {ocorrencia?.dataOcorrencia || "11/04/2025, 11:39"}
+                {formatarData(ocorrencia?.dataOcorrencia).toString()}
               </Text>
               {/* GRAU DE CRITICIDADE - EDITÁVEL */}
               <Text style={[styles.labelFoto, { color: colors.textoPrincipal }]}>Grau de criticidade:</Text>
@@ -365,7 +394,11 @@ export default function DetalhesOcorrenciaAdminScreen() {
               >
                 <Picker
                   selectedValue={grauCriticidade}
-                  onValueChange={(valor) => setGrauCriticidade(valor as GrauCriticidade)}
+                  onValueChange={(valor) => {
+                    const novoGrau = valor as GrauCriticidade;
+                    setGrauCriticidade(novoGrau);
+                    handleGrauCriticidade(novoGrau);
+                  }}
                   style={{ flex: 1, color: colors.textoPrincipal }}
                   dropdownIconColor={colors.textoPrincipal}
                 >

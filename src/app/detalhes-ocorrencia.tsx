@@ -1,3 +1,4 @@
+import HeaderComLogout from "@/components/HeaderComLogout";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -12,12 +13,11 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 import {
   avaliarOcorrencia,
   buscarOcorrenciaPorId,
 } from "../services/ocorrenciaService";
-import HeaderComLogout from "@/components/HeaderComLogout";
-import { useTheme } from "../context/ThemeContext";
 // =====================================================
 // DADOS FICTÍCIOS DO HISTÓRICO
 // Posteriormente serão substituídos pela resposta da API
@@ -63,6 +63,24 @@ const PRAZOS_CRITICIDADE: Record<string, number> = {
   ALTO: 7,
   URGENTE: 3,
 };
+
+ const formatarData = (dataIso: Date) => {
+    if (!dataIso) return "Prazo máximo não definido"; // Fallback caso venha nulo
+
+    const data = new Date(dataIso);
+    
+    // Verifica se a data é válida
+    if (isNaN(data.getTime())) return dataIso;
+
+    return new Intl.DateTimeFormat('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(data);
+  };
+
 const normalizarCriticidade = (valor?: string) =>
   (valor || "")
     .normalize("NFD")
@@ -267,10 +285,7 @@ export default function DetalhesOcorrenciaScreen() {
                 Prazo máximo:
               </Text>
               <Text style={[styles.valor, { color: colors.textoPrincipal }]}>
-                {calcularPrazoMaximo(
-                  ocorrencia?.dataOcorrencia,
-                  ocorrencia?.grauCriticidade
-                )}
+                {formatarData(ocorrencia.prazoMaximo).toString()}
               </Text>
               {/* FOTO ORIGINAL */}
               <Text style={[styles.label, { color: colors.textoSecundario }]}>
