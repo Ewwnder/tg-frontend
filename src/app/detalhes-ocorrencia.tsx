@@ -1,7 +1,9 @@
 import HeaderComLogout from "@/components/HeaderComLogout";
+import ModalFeedback from "@/components/ModalFeedback";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   LayoutAnimation,
   Platform,
@@ -14,100 +16,111 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
+import { tratarErroApi } from "../services/api";
 import {
   avaliarOcorrencia,
   buscarOcorrenciaPorId,
 } from "../services/ocorrenciaService";
-// =====================================================
-// DADOS FICTÍCIOS DO HISTÓRICO
-// Posteriormente serão substituídos pela resposta da API
-// =====================================================
-const historicoFake = [
-  {
-    id: "1",
-    status: "PENDENTE",
-    descricao:
-      "Ocorrência registrada com sucesso e encaminhada para análise da equipe responsável.",
-    responsavel: "Sistema",
-    data: "10/11/2026",
-    horario: "09:15",
-    foto: false,
-  },
-  {
-    id: "2",
-    status: "EM ANDAMENTO",
-    descricao:
-      "Uma equipe de manutenção foi direcionada ao local para avaliar o problema e iniciar os reparos necessários.",
-    responsavel: "Administrador",
-    data: "10/11/2026",
-    horario: "11:30",
-    foto: true,
-  },
-  {
-    id: "3",
-    status: "CONCLUIDO",
-    descricao:
-      "O serviço foi concluído. A equipe realizou os reparos necessários e verificou as condições do local.",
-    responsavel: "Administrador",
-    data: "10/11/2026",
-    horario: "15:45",
-    foto: true,
-  },
-];
-// =====================================================
-// COMPONENTE PRINCIPAL
-// =====================================================
-const PRAZOS_CRITICIDADE: Record<string, number> = {
-  BAIXO: 30,
-  MEDIO: 14,
-  ALTO: 7,
-  URGENTE: 3,
+type TipoAvaliacao = "POSITIVA" | "NEGATIVA";
+
+interface HistoricoAtualizacaoResponse {
+  status: string;
+  descricao: string;
+  urlFoto: string | null;
+  responsavelNome: string | null;
+  dataEnvio: string;
+}
+
+interface OcorrenciaCompletaResponse {
+  codigoOcorrencia: string;
+  categoriaNome: string;
+  descricao: string;
+  dataOcorrencia: string;
+  urlFoto: string | null;
+  localizacao: {
+    logradouro?: string;
+    bairro?: string;
+    cidade?: string;
+    estado?: string;
+    latitude?: number | string;
+    longitude?: number | string;
+  } | null;
+  avaliacoesPositivas: number | null;
+  avaliacoesNegativas: number | null;
+  statusOcorrencia: string;
+  grauCriticidade: string;
+  prazoMaximo: string | null;
+  historicoAtualizacoes: HistoricoAtualizacaoResponse[] | null;
+  usuarioLogadoJaAvaliou: boolean;
+  tipoAvaliacao: TipoAvaliacao | null;
+}
+
+const formatarData = (valor?: string | null): string => {
+  if (!valor) return "Não informado";
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return "Data indisponível";
+  return data.toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 };
 
- const formatarData = (dataIso: Date) => {
-    if (!dataIso) return "Prazo máximo não definido"; // Fallback caso venha nulo
-
-    const data = new Date(dataIso);
-    
-    // Verifica se a data é válida
-    if (isNaN(data.getTime())) return dataIso;
-
-    return new Intl.DateTimeFormat('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(data);
-  };
-
-const normalizarCriticidade = (valor?: string) =>
-  (valor || "")
+const normalizarStatus = (status?: string | null) =>
+  (status ?? "")
+    .trim()
+    .toUpperCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toUpperCase();
-const calcularPrazoMaximo = (dataOcorrencia?: string, grau?: string) => {
-  const dias = PRAZOS_CRITICIDADE[normalizarCriticidade(grau)];
-  if (!dataOcorrencia || !dias) return "Não informado";
-  let dataBase: Date;
-  const dataBR = dataOcorrencia.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (dataBR) {
-    dataBase = new Date(Number(dataBR[3]), Number(dataBR[2]) - 1, Number(dataBR[1]));
-  } else {
-    dataBase = new Date(dataOcorrencia);
+    .replace(/\s+/g, "_");
+
+const formatarStatus = (status?: string | null): string => {
+  switch (normalizarStatus(status)) {
+    case "PENDENTE":
+      return "Pendente";
+    case "EM_ANDAMENTO":
+      return "Em andamento";
+    case "CONCLUIDO":
+    case "CONCLUIDA":
+      return "Concluído";
+    case "ARQUIVADO":
+    case "ARQUIVADA":
+      return "Arquivado";
+    default:
+      return status || "Não informado";
   }
-  if (Number.isNaN(dataBase.getTime())) return "Não informado";
-  dataBase.setDate(dataBase.getDate() + dias);
-  return dataBase.toLocaleDateString("pt-BR");
 };
+
 export default function DetalhesOcorrenciaScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const params = useLocalSearchParams();
-  const ocorrenciaId = (params.id as string) || "";
-  const [ocorrencia, setOcorrencia] = useState<any>(null);
+  const ocorrenciaId = typeof params.id === "string" ? params.id : "";
+  const [ocorrencia, setOcorrencia] =
+    useState<OcorrenciaCompletaResponse | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const [avaliando, setAvaliando] = useState(false);
+  const [avaliacaoEnviada, setAvaliacaoEnviada] =
+    useState<TipoAvaliacao | null>(null);
+  const [erroCarga, setErroCarga] = useState("");
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [mensagemRapida, setMensagemRapida] = useState("");
+  const enviando = useRef(false);
+  const historico = ocorrencia?.historicoAtualizacoes ?? [];
+  const jaAvaliou =
+    ocorrencia?.usuarioLogadoJaAvaliou === true || avaliacaoEnviada !== null;
+  const tipoSelecionado = avaliacaoEnviada ?? ocorrencia?.tipoAvaliacao;
+  const podeAvaliar = !!ocorrencia && !carregando && !avaliando && !erroCarga;
+  const podeSelecionar = (tipo: TipoAvaliacao) =>
+    podeAvaliar && tipoSelecionado !== tipo;
+
+  useEffect(() => {
+    if (!mensagemRapida) return;
+    const timer = setTimeout(() => setMensagemRapida(""), 3500);
+    return () => clearTimeout(timer);
+  }, [mensagemRapida]);
   // Controle do Accordion
   const [historicoAberto, setHistoricoAberto] = useState(false);
   // =================================================
@@ -125,32 +138,49 @@ export default function DetalhesOcorrenciaScreen() {
   // CARREGAR OCORRÊNCIA
   // =================================================
   useEffect(() => {
-    if (ocorrenciaId) {
-      carregarDetalhes();
-    } else {
-      setCarregando(false);
-    }
+    setOcorrencia(null);
+    setAvaliacaoEnviada(null);
+    setHistoricoAberto(false);
+    void carregarDetalhes();
   }, [ocorrenciaId]);
+
   const carregarDetalhes = async () => {
+    setCarregando(true);
+    setErroCarga("");
     try {
-      const dados = await buscarOcorrenciaPorId(ocorrenciaId);
+      if (!ocorrenciaId) {
+        setErroCarga("Identificador da ocorrência não informado.");
+        return;
+      }
+      const dados: OcorrenciaCompletaResponse =
+        await buscarOcorrenciaPorId(ocorrenciaId);
       setOcorrencia(dados);
-    } catch (error: any) {
-      alert(error.message || "Erro ao carregar detalhes da ocorrência.");
+      setAvaliacaoEnviada(null);
+    } catch (error: unknown) {
+      setErroCarga(tratarErroApi(error).message);
     } finally {
       setCarregando(false);
     }
   };
-  // =================================================
-  // AVALIAR OCORRÊNCIA
-  // =================================================
-  const handleAvaliar = async (tipo: "POSITIVA" | "NEGATIVA") => {
+
+  const handleAvaliar = async (tipo: TipoAvaliacao) => {
+    if (!podeSelecionar(tipo) || enviando.current) return;
+    enviando.current = true;
+    setAvaliando(true);
     try {
       await avaliarOcorrencia(ocorrenciaId, tipo);
-      alert("Avaliação registrada com sucesso!");
-      carregarDetalhes();
-    } catch (error: any) {
-      alert(error.message || "Erro ao avaliar ocorrência.");
+      setAvaliacaoEnviada(tipo);
+      setMensagemRapida(
+        jaAvaliou
+          ? "Avaliação alterada com sucesso!"
+          : "Avaliação registrada com sucesso!",
+      );
+      await carregarDetalhes();
+    } catch (error: unknown) {
+      setFeedback(tratarErroApi(error).message);
+    } finally {
+      enviando.current = false;
+      setAvaliando(false);
     }
   };
   // =================================================
@@ -163,15 +193,17 @@ export default function DetalhesOcorrenciaScreen() {
   // =================================================
   // CORES DOS STATUS
   // =================================================
-  const obterCorStatus = (status: string) => {
-    switch (status) {
+  const obterCorStatus = (status?: string | null) => {
+    switch (normalizarStatus(status)) {
       case "PENDENTE":
         return colors.alerta;
-      case "EM ANDAMENTO":
+      case "EM_ANDAMENTO":
         return colors.primario;
       case "CONCLUIDO":
+      case "CONCLUIDA":
         return colors.sucesso;
       case "ARQUIVADO":
+      case "ARQUIVADA":
         return colors.textoSecundario;
       default:
         return colors.textoSecundario;
@@ -183,6 +215,12 @@ export default function DetalhesOcorrenciaScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <HeaderComLogout />
+      <ModalFeedback
+        visivel={feedback !== null}
+        tipo="erro"
+        mensagem={feedback ?? ""}
+        aoFechar={() => setFeedback(null)}
+      />
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -191,15 +229,42 @@ export default function DetalhesOcorrenciaScreen() {
           🔍 Detalhes da Ocorrência
         </Text>
         {carregando ? (
-          <Text
-            style={{
-              textAlign: "center",
-              marginTop: 20,
-              color: colors.textoSecundario,
-            }}
-          >
-            Carregando...
-          </Text>
+          <ActivityIndicator
+            size="large"
+            color={colors.primario}
+            style={{ marginTop: 20 }}
+          />
+        ) : erroCarga ? (
+          <View style={{ gap: 12, marginTop: 20 }}>
+            <Text style={{ color: colors.erro, textAlign: "center" }}>
+              {erroCarga}
+            </Text>
+            {!!ocorrenciaId && (
+              <TouchableOpacity
+                style={[
+                  styles.botaoVoltarLista,
+                  { backgroundColor: colors.primario },
+                ]}
+                onPress={carregarDetalhes}
+              >
+                <Text
+                  style={[
+                    styles.textoBotaoVoltar,
+                    { color: colors.textoPrimario },
+                  ]}
+                >
+                  Tentar novamente
+                </Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity onPress={() => router.back()}>
+              <Text
+                style={{ color: colors.textoPrincipal, textAlign: "center" }}
+              >
+                Voltar
+              </Text>
+            </TouchableOpacity>
+          </View>
         ) : ocorrencia ? (
           <>
             {/* =================================
@@ -233,16 +298,22 @@ export default function DetalhesOcorrenciaScreen() {
                 Endereço:
               </Text>
               <Text style={[styles.valor, { color: colors.textoPrincipal }]}>
-                {ocorrencia?.localizacao?.logradouro ||
-                  "Endereço não informado"}
+                {[
+                  ocorrencia.localizacao?.logradouro,
+                  ocorrencia.localizacao?.bairro,
+                  ocorrencia.localizacao?.cidade,
+                  ocorrencia.localizacao?.estado,
+                ]
+                  .filter(Boolean)
+                  .join(", ") || "Endereço não informado"}
               </Text>
               {/* COORDENADAS */}
               <Text style={[styles.label, { color: colors.textoSecundario }]}>
                 Coordenadas:
               </Text>
               <Text style={[styles.valor, { color: colors.textoPrincipal }]}>
-                Lat: {ocorrencia?.localizacao?.latitude ?? "0"} | Long:{" "}
-                {ocorrencia?.localizacao?.longitude ?? "0"}
+                Lat: {ocorrencia?.localizacao?.latitude ?? "Não informado"} |
+                Long: {ocorrencia?.localizacao?.longitude ?? "Não informado"}
               </Text>
               {/* STATUS ATUAL */}
               <Text style={[styles.label, { color: colors.textoSecundario }]}>
@@ -254,7 +325,7 @@ export default function DetalhesOcorrenciaScreen() {
                     styles.statusIndicador,
                     {
                       backgroundColor: obterCorStatus(
-                        ocorrencia?.statusOcorrencia || "PENDENTE",
+                        ocorrencia.statusOcorrencia,
                       ),
                     },
                   ]}
@@ -264,13 +335,11 @@ export default function DetalhesOcorrenciaScreen() {
                     styles.valor,
                     styles.statusAtualTexto,
                     {
-                      color: obterCorStatus(
-                        ocorrencia?.statusOcorrencia || "PENDENTE",
-                      ),
+                      color: obterCorStatus(ocorrencia.statusOcorrencia),
                     },
                   ]}
                 >
-                  {ocorrencia?.statusOcorrencia || "PENDENTE"}
+                  {formatarStatus(ocorrencia.statusOcorrencia)}
                 </Text>
               </View>
               {/* GRAU DE CRITICIDADE - SOMENTE VISUALIZAÇÃO */}
@@ -285,7 +354,7 @@ export default function DetalhesOcorrenciaScreen() {
                 Prazo máximo:
               </Text>
               <Text style={[styles.valor, { color: colors.textoPrincipal }]}>
-                {formatarData(ocorrencia.prazoMaximo).toString()}
+                {formatarData(ocorrencia.prazoMaximo)}
               </Text>
               {/* FOTO ORIGINAL */}
               <Text style={[styles.label, { color: colors.textoSecundario }]}>
@@ -364,7 +433,7 @@ export default function DetalhesOcorrenciaScreen() {
                           { color: colors.textoPrimario },
                         ]}
                       >
-                        {historicoFake.length}
+                        {historico.length}
                       </Text>
                     </View>
                     <Text
@@ -381,10 +450,23 @@ export default function DetalhesOcorrenciaScreen() {
               {/* CONTEÚDO EXPANSÍVEL */}
               {historicoAberto && (
                 <View style={styles.historicoContainer}>
-                  {historicoFake.map((item, index) => {
+                  {historico.length === 0 && (
+                    <Text
+                      style={{
+                        color: colors.textoSecundario,
+                        textAlign: "center",
+                      }}
+                    >
+                      Nenhum registro de histórico disponível.
+                    </Text>
+                  )}
+                  {historico.map((item, index) => {
                     const corStatus = obterCorStatus(item.status);
                     return (
-                      <View key={item.id} style={styles.itemHistorico}>
+                      <View
+                        key={`${item.dataEnvio}-${index}`}
+                        style={styles.itemHistorico}
+                      >
                         {/* LINHA DO TEMPO */}
                         <View style={styles.timeline}>
                           <View
@@ -395,7 +477,7 @@ export default function DetalhesOcorrenciaScreen() {
                               },
                             ]}
                           />
-                          {index !== historicoFake.length - 1 && (
+                          {index !== historico.length - 1 && (
                             <View
                               style={[
                                 styles.timelineLinha,
@@ -434,7 +516,7 @@ export default function DetalhesOcorrenciaScreen() {
                                   },
                                 ]}
                               >
-                                {item.status}
+                                {formatarStatus(item.status)}
                               </Text>
                             </View>
                             <Text
@@ -445,7 +527,7 @@ export default function DetalhesOcorrenciaScreen() {
                                 },
                               ]}
                             >
-                              {item.data} • {item.horario}
+                              {formatarData(item.dataEnvio)}
                             </Text>
                           </View>
                           {/* DESCRIÇÃO */}
@@ -468,39 +550,25 @@ export default function DetalhesOcorrenciaScreen() {
                               },
                             ]}
                           >
-                            👤 {item.responsavel}
+                            👤{" "}
+                            {item.responsavelNome ||
+                              "Responsável não informado"}
                           </Text>
                           {/* FOTO OPCIONAL */}
-                          {item.foto && (
-                            <View
-                              style={[
-                                styles.fotoHistorico,
-                                {
-                                  backgroundColor: colors.superficie,
-                                  borderColor: colors.borda,
-                                },
-                              ]}
-                            >
-                              <Text style={{ fontSize: 28 }}>📷</Text>
-                              <Text
-                                style={[
-                                  styles.textoFotoHistorico,
-                                  {
-                                    color: colors.textoSecundario,
-                                  },
-                                ]}
-                              >
-                                Foto da ação realizada
-                              </Text>
+                          {!!item.urlFoto && (
+                            <View style={{ marginTop: 12 }}>
+                              <Image
+                                source={{ uri: item.urlFoto }}
+                                style={styles.imagemHistorico}
+                                resizeMode="cover"
+                              />
                               <Text
                                 style={[
                                   styles.legendaFotoHistorico,
-                                  {
-                                    color: colors.textoSecundario,
-                                  },
+                                  { color: colors.textoSecundario },
                                 ]}
                               >
-                                Imagem ilustrativa
+                                Foto da ação realizada
                               </Text>
                             </View>
                           )}
@@ -531,10 +599,19 @@ export default function DetalhesOcorrenciaScreen() {
                     styles.avaliacaoBox,
                     {
                       backgroundColor: colors.superficie,
-                      borderColor: colors.borda,
+                      borderColor:
+                        jaAvaliou && tipoSelecionado === "POSITIVA"
+                          ? colors.sucesso
+                          : colors.borda,
                     },
                   ]}
                   onPress={() => handleAvaliar("POSITIVA")}
+                  disabled={!podeSelecionar("POSITIVA")}
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    disabled: !podeSelecionar("POSITIVA"),
+                    selected: jaAvaliou && tipoSelecionado === "POSITIVA",
+                  }}
                 >
                   <Text style={{ fontSize: 20 }}>👍</Text>
                   <Text
@@ -545,7 +622,7 @@ export default function DetalhesOcorrenciaScreen() {
                   <Text
                     style={[styles.negrito, { color: colors.textoPrincipal }]}
                   >
-                    {ocorrencia?.avaliacoesPositivas || 0}
+                    {ocorrencia.avaliacoesPositivas ?? "—"}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -553,10 +630,19 @@ export default function DetalhesOcorrenciaScreen() {
                     styles.avaliacaoBox,
                     {
                       backgroundColor: colors.superficie,
-                      borderColor: colors.borda,
+                      borderColor:
+                        jaAvaliou && tipoSelecionado === "NEGATIVA"
+                          ? colors.erro
+                          : colors.borda,
                     },
                   ]}
                   onPress={() => handleAvaliar("NEGATIVA")}
+                  disabled={!podeSelecionar("NEGATIVA")}
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    disabled: !podeSelecionar("NEGATIVA"),
+                    selected: jaAvaliou && tipoSelecionado === "NEGATIVA",
+                  }}
                 >
                   <Text style={{ fontSize: 20 }}>👎</Text>
                   <Text
@@ -567,10 +653,27 @@ export default function DetalhesOcorrenciaScreen() {
                   <Text
                     style={[styles.negrito, { color: colors.textoPrincipal }]}
                   >
-                    {ocorrencia?.avaliacoesNegativas || 0}
+                    {ocorrencia.avaliacoesNegativas ?? "—"}
                   </Text>
                 </TouchableOpacity>
               </View>
+              {avaliando ? (
+                <ActivityIndicator
+                  color={colors.primario}
+                  style={{ marginTop: 12 }}
+                />
+              ) : jaAvaliou ? (
+                <Text
+                  style={{
+                    color: colors.textoSecundario,
+                    textAlign: "center",
+                    marginTop: 10,
+                  }}
+                >
+                  Você já avaliou esta ocorrência. Para alterar sua avaliação,
+                  selecione a outra opção.
+                </Text>
+              ) : null}
             </View>
             {/* =================================
                             BOTÃO VOLTAR
@@ -604,6 +707,17 @@ export default function DetalhesOcorrenciaScreen() {
           </Text>
         )}
       </ScrollView>
+      {!!mensagemRapida && (
+        <View accessibilityLiveRegion="polite" style={styles.snackbar}>
+          <Text style={{ color: "#FFFFFF", flex: 1 }}>{mensagemRapida}</Text>
+          <TouchableOpacity
+            onPress={() => setMensagemRapida("")}
+            accessibilityLabel="Fechar mensagem"
+          >
+            <Text style={{ color: "#FFFFFF", fontSize: 20 }}>×</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -611,6 +725,16 @@ export default function DetalhesOcorrenciaScreen() {
 // ESTILOS
 // =====================================================
 const styles = StyleSheet.create({
+  imagemHistorico: { width: "100%", height: 150, borderRadius: 8 },
+  snackbar: {
+    backgroundColor: "#166534",
+    margin: 12,
+    padding: 14,
+    borderRadius: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   container: {
     flex: 1,
   },
@@ -775,20 +899,6 @@ const styles = StyleSheet.create({
   responsavelHistorico: {
     fontSize: 11,
     fontWeight: "500",
-  },
-  fotoHistorico: {
-    marginTop: 12,
-    height: 130,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  textoFotoHistorico: {
-    fontSize: 12,
-    fontWeight: "bold",
-    marginTop: 5,
   },
   legendaFotoHistorico: {
     fontSize: 10,

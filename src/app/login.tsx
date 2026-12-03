@@ -1,6 +1,12 @@
+import Footer from "@/components/Footer";
+import Header from "@/components/Header";
+import ModalFeedback from "@/components/ModalFeedback";
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  Keyboard,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,17 +15,24 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { realizarLogin } from "../services/authService";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import { useTheme } from "../context/ThemeContext";
+import { tratarErroApi } from "../services/api";
+import { realizarLogin } from "../services/authService";
 
 export default function LoginScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-
+  const [loginEmFoco, setLoginEmFoco] = useState(false);
   const [loginInput, setLoginInput] = useState("");
-  const [cpfInvalido, setCpfInvalido] = useState(false);
+  const [loginTocado, setLoginTocado] = useState(false);
+  const [carregando, setCarregando] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    tipo: "erro" | "aviso";
+    titulo: string;
+    mensagem: string;
+    emailVerificacao?: string;
+  } | null>(null);
+  const enviando = useRef(false);
   const [senha, setSenha] = useState("");
   const [exibirSenha, setExibirSenha] = useState(false);
 
@@ -28,7 +41,7 @@ export default function LoginScreen() {
   const temMinuscula = /[a-z]/.test(senha);
   const temNumero = /[0-9]/.test(senha);
   const temEspecial = /[!@#$%^&*(),.?":{}|<>]/.test(senha);
-  
+
   const senhaValida =
     temTamanho && temMaiuscula && temMinuscula && temNumero && temEspecial;
 
@@ -57,103 +70,180 @@ export default function LoginScreen() {
 
     return true;
   };
+  const loginLimpo = loginInput.trim();
+  const ehCpf = /^[\d.-]+$/.test(loginLimpo);
+  const cpfValido = ehCpf && validarCPF(loginLimpo);
+  const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginLimpo);
 
-  const mascaraCpfOuEmail = (value: string) => {
-    if (value.includes("@")) {
-      return value;
-    }
-
-    const apenasNumeros = value.replace(/\D/g, "");
-    return apenasNumeros
+  const formatarCpf = (value: string) =>
+    value
+      .replace(/\D/g, "")
       .replace(/(\d{3})(\d)/, "$1.$2")
       .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d{1,2})$/, "$1-$2")
-      .substring(0, 14);
-  };
+      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+
+  const censurarCpf = (value: string) =>
+    value
+      .replace(/\D/g, "")
+      .replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "***.$2.$3-**");
+
+  const erroLogin =
+    loginTocado && loginLimpo.length > 0
+      ? ehCpf && !cpfValido
+        ? "CPF inválido. Verifique os números."
+        : !ehCpf && !emailValido
+          ? "Informe um e-mail válido."
+          : ""
+      : "";
 
   const handleLoginInput = (text: string) => {
-    const formatado = mascaraCpfOuEmail(text);
-    setLoginInput(formatado);
-    if (cpfInvalido) setCpfInvalido(false);
-  };
-
-  const handleLoginBlur = () => {
-    if (loginInput.length > 0 && !loginInput.includes("@")) {
-      if (loginInput.length === 14 && !validarCPF(loginInput)) {
-        setCpfInvalido(true);
-      } else {
-        setCpfInvalido(false);
-      }
+    if (/^[\d.-]*$/.test(text) && text.replace(/\D/g, "").length <= 11) {
+      setLoginInput(formatarCpf(text));
     } else {
-      setCpfInvalido(false);
+      setLoginInput(text);
     }
   };
 
-  const formularioValido =
-    loginInput.trim().length > 0 && !cpfInvalido && senhaValida;
+  const valorExibido =
+    !loginEmFoco && cpfValido ? censurarCpf(loginInput) : loginInput;
+
+  const formularioValido = (cpfValido || emailValido) && senhaValida;
 
   const handleLogin = async () => {
+    if (!formularioValido || enviando.current || feedback !== null) return;
+
+    enviando.current = true;
+    setCarregando(true);
+    Keyboard.dismiss();
+
     try {
-      const loginEnviado = loginInput.includes("@")
-        ? loginInput.trim()
-        : loginInput.replace(/\D/g, "");
+      const loginEnviado = ehCpf
+        ? loginLimpo.replace(/\D/g, "")
+        : loginLimpo.toLowerCase();
 
-      await realizarLogin({
-        login: loginEnviado,
-        senha,
-      });
-
-      alert("Login realizado com sucesso!");
+      await realizarLogin({ login: loginEnviado, senha });
+      setSenha("");
+      setExibirSenha(false);
       router.replace("/tela-geral" as any);
-    } catch (error: any) {
-      alert(error.message || "Erro ao conectar com o servidor.");
+    } catch (error: unknown) {
+      const erro = tratarErroApi(error);
+
+      if (erro.message.trim() === "Usuário ainda não verificou o seu e-mail!") {
+        setFeedback({
+          tipo: "aviso",
+          titulo: "E-mail não verificado",
+          mensagem: emailValido
+            ? "Você precisa verificar seu e-mail antes de acessar sua conta."
+            : "Sua conta ainda não foi verificada. Informe seu e-mail em vez do CPF para continuar com a verificação.",
+          emailVerificacao: emailValido ? loginLimpo.toLowerCase() : undefined,
+        });
+        return;
+      }
+
+      setFeedback({
+        tipo: "erro",
+        titulo: "Não foi possível entrar",
+        mensagem: erro.message,
+      });
+    } finally {
+      enviando.current = false;
+      setCarregando(false);
+    }
+  };
+
+  const fecharFeedback = () => {
+    const emailVerificacao = feedback?.emailVerificacao;
+    setFeedback(null);
+
+    if (emailVerificacao) {
+      setSenha("");
+      setExibirSenha(false);
+      router.push({
+        pathname: "/verificacao" as any,
+        params: { email: emailVerificacao },
+      });
     }
   };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <Header />
+      <ModalFeedback
+        visivel={feedback !== null}
+        tipo={feedback?.tipo ?? "erro"}
+        titulo={feedback?.titulo}
+        mensagem={feedback?.mensagem ?? ""}
+        textoBotao={
+          feedback?.emailVerificacao ? "Verificar e-mail" : "Entendido"
+        }
+        aoFechar={fecharFeedback}
+      />
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        <View style={[styles.card, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
-          <Text style={[styles.titulo, { color: colors.primario }]}>Entrar no Avisa Aí</Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.superficie, borderColor: colors.borda },
+          ]}
+        >
+          <Text style={[styles.titulo, { color: colors.primario }]}>
+            Entrar no Avisa Aí
+          </Text>
 
           <View style={styles.grupoEntrada}>
             <Text style={[styles.label, { color: colors.textoPrincipal }]}>
-              E-mail ou CPF <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
+              E-mail ou CPF{" "}
+              <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
             <TextInput
               style={[
                 styles.entrada,
-                { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda },
-                cpfInvalido && { borderColor: colors.erro },
+                {
+                  backgroundColor: colors.superficie,
+                  color: colors.textoPrincipal,
+                  borderColor: colors.borda,
+                },
+                !!erroLogin && { borderColor: colors.erro },
               ]}
               placeholder="Informe seu e-mail ou CPF"
               placeholderTextColor={colors.textoSecundario}
               autoCapitalize="none"
-              value={loginInput}
+              autoCorrect={false}
+              value={valorExibido}
               onChangeText={handleLoginInput}
-              onBlur={handleLoginBlur}
-              maxLength={50}
+              onFocus={() => setLoginEmFoco(true)}
+              onBlur={() => {
+                setLoginEmFoco(false);
+                setLoginTocado(true);
+              }}
+              editable={!carregando && feedback === null}
+              maxLength={254}
             />
-            {cpfInvalido && (
+
+            {!!erroLogin && (
               <Text style={[styles.textoErro, { color: colors.erro }]}>
-                CPF inválido. Verifique os números.
+                {erroLogin}
               </Text>
             )}
           </View>
 
           <View style={styles.grupoEntrada}>
             <Text style={[styles.label, { color: colors.textoPrincipal }]}>
-              Senha <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
+              Senha{" "}
+              <Text style={[styles.asterisco, { color: colors.erro }]}>*</Text>
             </Text>
             <View
               style={[
                 styles.containerSenha,
-                { backgroundColor: colors.superficie, borderColor: colors.borda },
-                senha.length > 0 && !senhaValida && { borderColor: colors.erro },
+                {
+                  backgroundColor: colors.superficie,
+                  borderColor: colors.borda,
+                },
+                senha.length > 0 &&
+                  !senhaValida && { borderColor: colors.erro },
               ]}
             >
               <TextInput
@@ -163,20 +253,32 @@ export default function LoginScreen() {
                 secureTextEntry={!exibirSenha}
                 value={senha}
                 onChangeText={setSenha}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!carregando && feedback === null}
               />
               <TouchableOpacity
                 style={styles.botaoOlho}
-                onPress={() => setExibirSenha(!exibirSenha)}
+                onPress={() => setExibirSenha((anterior) => !anterior)}
+                disabled={carregando}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  exibirSenha ? "Ocultar senha" : "Mostrar senha"
+                }
               >
-                <Text style={styles.iconeOlho}>
-                  {exibirSenha ? "🙈" : "👁️"}
-                </Text>
+                <Ionicons
+                  name={exibirSenha ? "eye-off-outline" : "eye-outline"}
+                  size={22}
+                  color={colors.textoSecundario}
+                />
               </TouchableOpacity>
             </View>
             {senha.length > 0 && !senhaValida && (
               <View style={styles.containerErrosSenha}>
                 {!temTamanho && (
-                  <Text style={[styles.textoErro, { color: colors.erro }]}>Mínimo de 8 caracteres</Text>
+                  <Text style={[styles.textoErro, { color: colors.erro }]}>
+                    Mínimo de 8 caracteres
+                  </Text>
                 )}
                 {!temMaiuscula && (
                   <Text style={[styles.textoErro, { color: colors.erro }]}>
@@ -189,7 +291,9 @@ export default function LoginScreen() {
                   </Text>
                 )}
                 {!temNumero && (
-                  <Text style={[styles.textoErro, { color: colors.erro }]}>Mínimo de 1 número</Text>
+                  <Text style={[styles.textoErro, { color: colors.erro }]}>
+                    Mínimo de 1 número
+                  </Text>
                 )}
                 {!temEspecial && (
                   <Text style={[styles.textoErro, { color: colors.erro }]}>
@@ -200,9 +304,14 @@ export default function LoginScreen() {
             )}
             <TouchableOpacity
               style={styles.botaoEsqueceuSenha}
+              disabled={carregando}
               onPress={() => router.push("/esqueceu-senha" as any)}
             >
-              <Text style={[styles.textoEsqueceuSenha, { color: colors.primario }]}>Esqueceu a senha?</Text>
+              <Text
+                style={[styles.textoEsqueceuSenha, { color: colors.primario }]}
+              >
+                Esqueceu a senha?
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -210,20 +319,48 @@ export default function LoginScreen() {
             style={[
               styles.botao,
               { backgroundColor: colors.primario },
-              !formularioValido && { backgroundColor: colors.secundarioFundo, opacity: 0.6 },
+              carregando && { opacity: 0.7 },
+              !formularioValido && {
+                backgroundColor: colors.secundarioFundo,
+                opacity: 0.6,
+              },
             ]}
-            disabled={!formularioValido}
+            disabled={!formularioValido || carregando || feedback !== null}
             onPress={handleLogin}
           >
-            <Text style={[styles.textoBotao, { color: colors.textoPrimario }]}>Entrar</Text>
+            {carregando ? (
+              <View style={styles.conteudoCarregando}>
+                <ActivityIndicator size="small" color={colors.textoPrimario} />
+                <Text
+                  style={[styles.textoBotao, { color: colors.textoPrimario }]}
+                >
+                  Entrando...
+                </Text>
+              </View>
+            ) : (
+              <Text
+                style={[styles.textoBotao, { color: colors.textoPrimario }]}
+              >
+                Entrar
+              </Text>
+            )}
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.botaoCadastroLink}
+            disabled={carregando}
             onPress={() => router.push("/cadastro" as any)}
           >
-            <Text style={[styles.textoCadastroLink, { color: colors.textoSecundario }]}>
-              Não tem uma conta? <Text style={[styles.negrito, { color: colors.primario }]}>Cadastre-se</Text>
+            <Text
+              style={[
+                styles.textoCadastroLink,
+                { color: colors.textoSecundario },
+              ]}
+            >
+              Não tem uma conta?{" "}
+              <Text style={[styles.negrito, { color: colors.primario }]}>
+                Cadastre-se
+              </Text>
             </Text>
           </TouchableOpacity>
         </View>
@@ -283,7 +420,7 @@ const styles = StyleSheet.create({
   },
   containerSenha: {
     flexDirection: "row",
-    alignItems: 'center',
+    alignItems: "center",
     borderWidth: 1,
     borderRadius: 8,
   },
@@ -296,8 +433,11 @@ const styles = StyleSheet.create({
   botaoOlho: {
     padding: 10,
   },
-  iconeOlho: {
-    fontSize: 16,
+  conteudoCarregando: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
   botao: {
     borderRadius: 8,
@@ -311,7 +451,7 @@ const styles = StyleSheet.create({
   },
   botaoEsqueceuSenha: {
     marginTop: 6,
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
   },
   textoEsqueceuSenha: {
     fontSize: 13,

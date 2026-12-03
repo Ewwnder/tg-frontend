@@ -1,6 +1,4 @@
-
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { API_URL } from "./api";
+import { apiFetch } from "./api";
 
 export interface UsuarioPerfilResponse {
   id?: string;
@@ -18,20 +16,9 @@ export interface UsuarioAtualizarRequest {
   novaSenha?: string;
 }
 
-async function obterToken(): Promise<string> {
-  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
-
-  if (!token) {
-    throw new Error("Sessão expirada. Faça login novamente.");
-  }
-
-  return token;
-}
-
-async function obterErro(response: Response, mensagem: string) {
-  const texto = await response.text();
-  throw new Error(texto || mensagem);
-}
+// ======================================================
+// CADASTRAR USUÁRIO
+// ======================================================
 
 export async function cadastrarUsuario(dados: {
   cpf: string;
@@ -39,7 +26,7 @@ export async function cadastrarUsuario(dados: {
   telefone: string;
   email: string;
   senha: string;
-}) {
+}): Promise<string> {
   const dadosLimpos = {
     cpf: dados.cpf.replace(/\D/g, ""),
     nome: dados.nome.trim(),
@@ -48,107 +35,102 @@ export async function cadastrarUsuario(dados: {
     senha: dados.senha,
   };
 
-  const response = await fetch(`${API_URL}/usuario/cadastrar`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
+  const response = await apiFetch(
+    "/usuario/cadastrar",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(dadosLimpos),
     },
-    body: JSON.stringify(dadosLimpos),
-  });
-
-  if (!response.ok) {
-    await obterErro(response, "Erro ao realizar cadastro.");
-  }
+    false,
+  );
 
   return await response.text();
 }
+
+// ======================================================
+// VERIFICAR CÓDIGO DE E-MAIL
+// ======================================================
 
 export async function verificarCodigoEmail(
   email: string,
-  codigo: string
+  codigo: string,
 ): Promise<string> {
-  const response = await fetch(`${API_URL}/codigo/validar`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
+  const response = await apiFetch(
+    "/codigo/validar",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        codigo: codigo.trim(),
+      }),
     },
-    body: JSON.stringify({
-      email: email.trim().toLowerCase(),
-      codigo: codigo.trim(),
-    }),
-  });
-
-  if (!response.ok) {
-    await obterErro(response, "Código inválido ou expirado.");
-  }
+    false,
+  );
 
   return await response.text();
 }
 
-export async function reenviarCodigoEmail(
-  email: string
-): Promise<string> {
-  const response = await fetch(`${API_URL}/usuario/reenviar-codigo`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      email: email.trim().toLowerCase(),
-    }),
-  });
+// ======================================================
+// REENVIAR CÓDIGO DE E-MAIL
+// ======================================================
 
-  if (!response.ok) {
-    await obterErro(response, "Erro ao reenviar o código.");
-  }
+export async function reenviarCodigoEmail(email: string): Promise<string> {
+  const response = await apiFetch(
+    "/usuario/reenviar-codigo",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+      }),
+    },
+    false,
+  );
 
   return await response.text();
 }
+
+// ======================================================
+// BUSCAR DADOS DO PERFIL
+// ======================================================
 
 export async function buscarDadosPerfil(): Promise<UsuarioPerfilResponse> {
-  const token = await obterToken();
-
-  const response = await fetch(`${API_URL}/usuario/me`, {
+  const response = await apiFetch("/usuario/me", {
     method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
   });
-
-  if (!response.ok) {
-    await obterErro(response, "Erro ao carregar dados do perfil.");
-  }
 
   return await response.json();
 }
 
+// ======================================================
+// ATUALIZAR USUÁRIO
+// ======================================================
+
 export async function atualizarUsuario(
   id: string,
-  dados: UsuarioAtualizarRequest
+  dados: UsuarioAtualizarRequest,
 ): Promise<void> {
-  const token = await obterToken();
-
   const dadosLimpos = {
     nome: dados.nome.trim(),
     email: dados.email.trim().toLowerCase(),
     telefone: dados.telefone.replace(/\D/g, ""),
     senhaAtual: dados.senhaAtual,
-    ...(dados.novaSenha
-      ? { novaSenha: dados.novaSenha }
-      : {}),
+    ...(dados.novaSenha ? { novaSenha: dados.novaSenha } : {}),
   };
 
-  const response = await fetch(`${API_URL}/usuario/${id}`, {
+  await apiFetch(`/usuario/${id}`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(dadosLimpos),
   });
-
-  if (!response.ok) {
-    await obterErro(response, "Erro ao atualizar dados do usuário.");
-  }
 }

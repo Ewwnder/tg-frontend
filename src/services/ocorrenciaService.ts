@@ -1,5 +1,4 @@
 import { File } from "expo-file-system";
-
 import { apiFetch } from "./api";
 
 export interface OcorrenciaCriarRequest {
@@ -60,10 +59,15 @@ export interface OcorrenciaProximasSugestaoResponse {
   status: string;
 }
 
+// ======================================================
+// CADASTRAR OCORRÊNCIA
+// ======================================================
+
 export async function cadastrarOcorrencia(
   dados: OcorrenciaCriarRequest,
 ): Promise<string> {
   const formData = new FormData();
+
   const ocorrenciaJson = {
     categoriaId: dados.categoriaId,
     categoriaNome: dados.categoriaNome,
@@ -92,13 +96,12 @@ export async function cadastrarOcorrencia(
     body: formData as any,
   });
 
-  if (!response.ok) {
-    const erroTexto = await response.text();
-    throw new Error(erroTexto || "Erro ao registrar a ocorrência.");
-  }
-
   return await response.text();
 }
+
+// ======================================================
+// LISTAR OCORRÊNCIAS
+// ======================================================
 
 export async function listarOcorrencias(
   filtros: FiltrosOcorrencia = {},
@@ -120,14 +123,16 @@ export async function listarOcorrencias(
     params.append("feitosPorMim", "true");
   }
 
-  const response = await apiFetch(`/ocorrencia?${params.toString()}`);
-
-  if (!response.ok) {
-    throw new Error("Erro ao listar ocorrências.");
-  }
+  const response = await apiFetch(`/ocorrencia?${params.toString()}`, {
+    method: "GET",
+  });
 
   return await response.json();
 }
+
+// ======================================================
+// BUSCAR OCORRÊNCIAS PRÓXIMAS
+// ======================================================
 
 export async function buscarOcorrenciasProximas(
   latitude: string,
@@ -138,16 +143,18 @@ export async function buscarOcorrenciasProximas(
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ latitude, longitude }),
+    body: JSON.stringify({
+      latitude,
+      longitude,
+    }),
   });
-
-  if (!response.ok) {
-    const erroTexto = await response.text();
-    throw new Error(erroTexto || "Erro ao buscar ocorrências próximas.");
-  }
 
   return await response.json();
 }
+
+// ======================================================
+// BUSCAR SUGESTÕES DE OCORRÊNCIAS PRÓXIMAS
+// ======================================================
 
 export async function buscarSugestoesOcorrenciasProximas(
   dados: SugestaoOcorrenciaProximaRequest,
@@ -164,58 +171,53 @@ export async function buscarSugestoesOcorrenciasProximas(
     }),
   });
 
-  if (!response.ok) {
-    const erroTexto = await response.text();
-    throw new Error(
-      erroTexto || "Erro ao buscar sugestões de ocorrências próximas.",
-    );
-  }
-
   return await response.json();
 }
+
+// ======================================================
+// BUSCAR OCORRÊNCIA POR ID
+// ======================================================
 
 export async function buscarOcorrenciaPorId(id: string): Promise<any> {
   const response = await apiFetch(`/ocorrencia/${id}`, {
     method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
   });
-
-  if (!response.ok) {
-    const erroTexto = await response.text();
-    throw new Error(erroTexto || "Erro ao buscar detalhes da ocorrência.");
-  }
 
   return await response.json();
 }
+
+// ======================================================
+// AVALIAR OCORRÊNCIA
+// ======================================================
 
 export async function avaliarOcorrencia(
   ocorrenciaId: string,
   tipoAvaliacao: string,
 ): Promise<void> {
-  const response = await apiFetch(
+  await apiFetch(
     `/ocorrencia/${ocorrenciaId}/avaliar?tipoAvaliacao=${encodeURIComponent(tipoAvaliacao)}`,
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ tipoAvaliacao }),
+      body: JSON.stringify({
+        tipoAvaliacao,
+      }),
     },
   );
-
-  if (!response.ok) {
-    const erroTexto = await response.text();
-    throw new Error(erroTexto || "Erro ao avaliar ocorrência.");
-  }
 }
+
+// ======================================================
+// ATUALIZAR OCORRÊNCIA
+// ======================================================
 
 export async function atualizarOcorrencia(
   ocorrenciaId: string,
   dados: AtualizarOcorrenciaPayload,
 ): Promise<void> {
   const formData = new FormData();
+
   const atualizacaoJson = {
     novoStatus: dados.novoStatus,
     descricaoAtualizacao: dados.descricaoAtualizacao,
@@ -232,30 +234,24 @@ export async function atualizarOcorrencia(
     formData.append("foto", arquivo as any);
   }
 
-  const response = await apiFetch(`/ocorrencia/${ocorrenciaId}`, {
+  await apiFetch(`/ocorrencia/${ocorrenciaId}`, {
     method: "PUT",
     body: formData as any,
   });
-
-  if (!response.ok) {
-    const erroTexto = await response.text();
-    throw new Error(erroTexto || "Erro ao atualizar ocorrência.");
-  }
 }
+
+// ======================================================
+// ATUALIZAR GRAU DE CRITICIDADE
+// ======================================================
 
 export async function atualizarGrauCriticidadeOcorrencia(
   ocorrenciaId: string,
   novoGrau: string,
 ): Promise<void> {
-  const response = await apiFetch(
-    `/ocorrencia/${ocorrenciaId}?novoGrau=${encodeURIComponent(novoGrau)}`,
+  await apiFetch(
+    `/ocorrencia/${ocorrenciaId}/criticidade?novoGrau=${encodeURIComponent(novoGrau)}`,
     {
       method: "PUT",
     },
   );
-
-  if (!response.ok) {
-    const erroTexto = await response.text();
-    throw new Error(erroTexto || "Erro ao atualizar grau de criticidade.");
-  }
 }

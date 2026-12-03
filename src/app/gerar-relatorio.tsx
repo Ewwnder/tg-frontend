@@ -1,10 +1,10 @@
 import HeaderComLogout from "@/components/HeaderComLogout";
-import { useTheme } from "../context/ThemeContext";
+import ModalFeedback from "@/components/ModalFeedback";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
+  Keyboard,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,7 +13,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { apiFetch } from "../services/api";
+import { useTheme } from "../context/ThemeContext";
+import { apiFetch, tratarErroApi } from "../services/api";
 
 const STATUS = [
   { label: "Pendente", value: "PENDENTE" },
@@ -36,8 +37,27 @@ export default function GerarRelatorioScreen() {
   const [dataFinal, setDataFinal] = useState("");
   const [bairrosTexto, setBairrosTexto] = useState("");
   const [statusSelecionados, setStatusSelecionados] = useState<string[]>([]);
-  const [criticidadesSelecionadas, setCriticidadesSelecionadas] = useState<string[]>([]);
+  const [criticidadesSelecionadas, setCriticidadesSelecionadas] = useState<
+    string[]
+  >([]);
   const [enviando, setEnviando] = useState(false);
+
+  const requisicaoEmAndamento = useRef(false);
+  const [feedback, setFeedback] = useState<{
+    tipo: "erro" | "sucesso";
+    mensagem: string;
+  } | null>(null);
+  const [erros, setErros] = useState({ inicial: "", final: "" });
+
+  const validarData = (valor: string): boolean => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+    const data = new Date(`${valor}T00:00:00Z`);
+    return (
+      !Number.isNaN(data.getTime()) &&
+      data.toISOString().slice(0, 10) === valor &&
+      valor.slice(0, 4) !== "0000"
+    );
+  };
 
   const alternar = (
     valor: string,
@@ -52,32 +72,27 @@ export default function GerarRelatorioScreen() {
   };
 
   const enviarRelatorio = async () => {
-    const regexData = /^\d{4}-\d{2}-\d{2}$/;
-    if (!regexData.test(dataInicial) || !regexData.test(dataFinal)) {
-      Alert.alert(
-        "Datas obrigatórias",
-        "Informe data inicial e data final no formato AAAA-MM-DD.",
-      );
-      return;
-    }
+    if (requisicaoEmAndamento.current || feedback) return;
 
-    const inicio = new Date(`${dataInicial}T00:00:00`);
-    const fim = new Date(`${dataFinal}T00:00:00`);
-    if (
-      Number.isNaN(inicio.getTime()) ||
-      Number.isNaN(fim.getTime()) ||
-      inicio > fim
-    ) {
-      Alert.alert(
-        "Período inválido",
-        "Confira as datas inicial e final. A data inicial deve ser anterior ou igual à final.",
-      );
-      return;
+    const inicial = dataInicial.trim();
+    const final = dataFinal.trim();
+    const novosErros = {
+      inicial: validarData(inicial)
+        ? ""
+        : "Informe uma data inicial válida (AAAA-MM-DD).",
+      final: validarData(final)
+        ? ""
+        : "Informe uma data final válida (AAAA-MM-DD).",
+    };
+    if (!novosErros.inicial && !novosErros.final && inicial > final) {
+      novosErros.final = "A data final deve ser igual ou posterior à inicial.";
     }
+    setErros(novosErros);
+    if (novosErros.inicial || novosErros.final) return;
 
     const payload = {
-      dataInicial,
-      dataFinal,
+      dataInicial: inicial,
+      dataFinal: final,
       bairros: bairrosTexto
         .split(",")
         .map((b) => b.trim())
@@ -86,9 +101,11 @@ export default function GerarRelatorioScreen() {
       grausCriticidade: criticidadesSelecionadas.map((c) => c.toUpperCase()),
     };
 
+    requisicaoEmAndamento.current = true;
     setEnviando(true);
+    Keyboard.dismiss();
     try {
-      const response = await apiFetch("/relatorio", {
+      await apiFetch("/relatorio", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -96,18 +113,15 @@ export default function GerarRelatorioScreen() {
         body: JSON.stringify(payload),
       });
 
-      if (!response.ok) {
-        const erroTexto = await response.text();
-        throw new Error(erroTexto || "Erro ao solicitar relatório.");
-      }
-
-      Alert.alert(
-        "Relatório solicitado",
-        "O relatório foi gerado e enviado para o e-mail do administrador.",
-      );
-    } catch (error: any) {
-      Alert.alert("Erro", error.message || "Não foi possível gerar o relatório.");
+      setFeedback({
+        tipo: "sucesso",
+        mensagem:
+          "Sua solicitação de relatório foi realizada com sucesso. Verifique o e-mail do administrador.",
+      });
+    } catch (error: unknown) {
+      setFeedback({ tipo: "erro", mensagem: tratarErroApi(error).message });
     } finally {
+      requisicaoEmAndamento.current = false;
       setEnviando(false);
     }
   };
@@ -123,11 +137,14 @@ export default function GerarRelatorioScreen() {
         return (
           <TouchableOpacity
             key={opcao.value}
+            disabled={enviando}
             onPress={() => alternar(opcao.value, selecionados, atualizar)}
             style={[
               styles.opcao,
               {
-                backgroundColor: ativo ? colors.primario : colors.secundarioFundo,
+                backgroundColor: ativo
+                  ? colors.primario
+                  : colors.secundarioFundo,
                 borderColor: ativo ? colors.primario : colors.borda,
               },
             ]}
@@ -150,22 +167,47 @@ export default function GerarRelatorioScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <HeaderComLogout />
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ModalFeedback
+        visivel={feedback !== null}
+        tipo={feedback?.tipo ?? "erro"}
+        titulo={
+          feedback?.tipo === "sucesso" ? "Relatório solicitado" : undefined
+        }
+        mensagem={feedback?.mensagem ?? ""}
+        aoFechar={() => setFeedback(null)}
+      />
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={[styles.titulo, { color: colors.textoPrincipal }]}>
           📄 Gerar relatório de ocorrências
         </Text>
         <Text style={[styles.descricao, { color: colors.textoSecundario }]}>
-          Defina o período e os filtros para solicitar um relatório em PDF enviado por e-mail.
+          Defina o período e os filtros para solicitar um relatório em PDF
+          enviado por e-mail.
         </Text>
 
-        <View style={[styles.card, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
-          <Text style={[styles.secao, { color: colors.textoPrincipal }]}>Período *</Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.superficie, borderColor: colors.borda },
+          ]}
+        >
+          <Text style={[styles.secao, { color: colors.textoPrincipal }]}>
+            Período *
+          </Text>
           <Text style={[styles.label, { color: colors.textoSecundario }]}>
             Data inicial (AAAA-MM-DD)
           </Text>
           <TextInput
             value={dataInicial}
-            onChangeText={setDataInicial}
+            onChangeText={(texto) => {
+              setDataInicial(texto);
+              setErros((atual) => ({ ...atual, inicial: "" }));
+            }}
+            editable={!enviando}
+            maxLength={10}
             placeholder="Ex.: 2026-01-01"
             placeholderTextColor={colors.textoSecundario}
             style={[
@@ -173,16 +215,26 @@ export default function GerarRelatorioScreen() {
               {
                 color: colors.textoPrincipal,
                 backgroundColor: colors.secundarioFundo,
-                borderColor: colors.borda,
+                borderColor: erros.inicial ? colors.erro : colors.borda,
               },
             ]}
           />
+          {!!erros.inicial && (
+            <Text style={[styles.textoErro, { color: colors.erro }]}>
+              {erros.inicial}
+            </Text>
+          )}
           <Text style={[styles.label, { color: colors.textoSecundario }]}>
             Data final (AAAA-MM-DD)
           </Text>
           <TextInput
             value={dataFinal}
-            onChangeText={setDataFinal}
+            onChangeText={(texto) => {
+              setDataFinal(texto);
+              setErros((atual) => ({ ...atual, final: "" }));
+            }}
+            editable={!enviando}
+            maxLength={10}
             placeholder="Ex.: 2026-01-31"
             placeholderTextColor={colors.textoSecundario}
             style={[
@@ -190,18 +242,27 @@ export default function GerarRelatorioScreen() {
               {
                 color: colors.textoPrincipal,
                 backgroundColor: colors.secundarioFundo,
-                borderColor: colors.borda,
+                borderColor: erros.final ? colors.erro : colors.borda,
               },
             ]}
           />
+          {!!erros.final && (
+            <Text style={[styles.textoErro, { color: colors.erro }]}>
+              {erros.final}
+            </Text>
+          )}
 
-          <Text style={[styles.secao, { color: colors.textoPrincipal }]}>Bairros</Text>
+          <Text style={[styles.secao, { color: colors.textoPrincipal }]}>
+            Bairros
+          </Text>
           <Text style={[styles.ajuda, { color: colors.textoSecundario }]}>
-            Informe um ou mais bairros, separados por vírgula. Vazio inclui todos.
+            Informe um ou mais bairros, separados por vírgula. Vazio inclui
+            todos.
           </Text>
           <TextInput
             value={bairrosTexto}
             onChangeText={setBairrosTexto}
+            editable={!enviando}
             placeholder="Ex.: Centro, Jardim América"
             placeholderTextColor={colors.textoSecundario}
             style={[
@@ -230,7 +291,11 @@ export default function GerarRelatorioScreen() {
           <Text style={[styles.ajuda, { color: colors.textoSecundario }]}>
             Selecione as criticidades desejadas. Nenhuma seleção inclui todas.
           </Text>
-          {renderOpcoes(CRITICIDADES, criticidadesSelecionadas, setCriticidadesSelecionadas)}
+          {renderOpcoes(
+            CRITICIDADES,
+            criticidadesSelecionadas,
+            setCriticidadesSelecionadas,
+          )}
         </View>
 
         <TouchableOpacity
@@ -240,7 +305,7 @@ export default function GerarRelatorioScreen() {
             enviando && { opacity: 0.7 },
           ]}
           onPress={enviarRelatorio}
-          disabled={enviando}
+          disabled={enviando || feedback !== null}
           activeOpacity={0.8}
         >
           {enviando ? (
@@ -254,8 +319,14 @@ export default function GerarRelatorioScreen() {
         <Text style={[styles.nota, { color: colors.textoSecundario }]}>
           O relatório será gerado em PDF e enviado ao e-mail do administrador.
         </Text>
-        <TouchableOpacity style={styles.voltar} onPress={() => router.back()}>
-          <Text style={{ color: colors.primario, fontWeight: "700" }}>Voltar</Text>
+        <TouchableOpacity
+          style={styles.voltar}
+          disabled={enviando}
+          onPress={() => router.back()}
+        >
+          <Text style={{ color: colors.primario, fontWeight: "700" }}>
+            Voltar
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -279,10 +350,26 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 12,
   },
+  textoErro: { fontSize: 12, marginTop: -8, marginBottom: 12 },
   inputMultiline: { minHeight: 76, textAlignVertical: "top" },
-  opcoesContainer: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
-  opcao: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 13, paddingVertical: 9 },
-  botaoEnviar: { borderRadius: 9, paddingVertical: 15, alignItems: "center", marginTop: 16 },
+  opcoesContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 8,
+  },
+  opcao: {
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  botaoEnviar: {
+    borderRadius: 9,
+    paddingVertical: 15,
+    alignItems: "center",
+    marginTop: 16,
+  },
   textoBotao: { fontSize: 16, fontWeight: "bold" },
   nota: { fontSize: 12, textAlign: "center", lineHeight: 18, marginTop: 10 },
   voltar: { alignItems: "center", padding: 14, marginTop: 4 },

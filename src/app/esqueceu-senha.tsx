@@ -1,10 +1,12 @@
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
+import ModalFeedback, { TipoFeedback } from "@/components/ModalFeedback";
+import { tratarErroApi } from "@/services/api";
 import { esqueciSenha } from "@/services/authService";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
-  Alert,
+  ActivityIndicator,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
@@ -15,25 +17,54 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
 
 export default function EsqueceuSenhaScreen() {
-  const router = useRouter();
   const { colors } = useTheme();
 
   const [cpf, setCpf] = useState("");
   const [cpfInvalido, setCpfInvalido] = useState(false);
+  const [carregando, setCarregando] = useState(false);
+
+  const enviando = useRef(false);
+
+  const [feedback, setFeedback] = useState<{
+    visivel: boolean;
+    tipo: TipoFeedback;
+    mensagem: string;
+  }>({
+    visivel: false,
+    tipo: "erro",
+    mensagem: "",
+  });
+
+  const exibirFeedback = (tipo: TipoFeedback, mensagem: string) => {
+    setFeedback({
+      visivel: true,
+      tipo,
+      mensagem,
+    });
+  };
+
+  const fecharFeedback = () => {
+    setFeedback((anterior) => ({
+      ...anterior,
+      visivel: false,
+    }));
+  };
 
   const mascaraCPF = (value: string) => {
     return value
       .replace(/\D/g, "")
+      .substring(0, 11)
       .replace(/(\d{3})(\d)/, "$1.$2")
       .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d{1,2})$/, "$1-$2")
-      .substring(0, 14);
+      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
   };
 
   const validarCPF = (strCPF: string) => {
     const cpfLimpo = strCPF.replace(/\D/g, "");
 
-    if (cpfLimpo.length !== 11 || /^(\d)\1{10}$/.test(cpfLimpo)) return false;
+    if (cpfLimpo.length !== 11 || /^(\d)\1{10}$/.test(cpfLimpo)) {
+      return false;
+    }
 
     let soma = 0;
     let resto;
@@ -41,60 +72,120 @@ export default function EsqueceuSenhaScreen() {
     for (let i = 1; i <= 9; i++) {
       soma += parseInt(cpfLimpo.substring(i - 1, i)) * (11 - i);
     }
+
     resto = (soma * 10) % 11;
+
     if (resto === 10 || resto === 11) resto = 0;
-    if (resto !== parseInt(cpfLimpo.substring(9, 10))) return false;
+
+    if (resto !== parseInt(cpfLimpo.substring(9, 10))) {
+      return false;
+    }
 
     soma = 0;
+
     for (let i = 1; i <= 10; i++) {
       soma += parseInt(cpfLimpo.substring(i - 1, i)) * (12 - i);
     }
+
     resto = (soma * 10) % 11;
+
     if (resto === 10 || resto === 11) resto = 0;
-    if (resto !== parseInt(cpfLimpo.substring(10, 11))) return false;
+
+    if (resto !== parseInt(cpfLimpo.substring(10, 11))) {
+      return false;
+    }
 
     return true;
   };
 
   const handleCpfChange = (text: string) => {
     const cpfComMascara = mascaraCPF(text);
+
     setCpf(cpfComMascara);
 
-    if (cpfComMascara.length === 14) {
-      if (!validarCPF(cpfComMascara)) {
-        setCpfInvalido(true);
-      } else {
-        setCpfInvalido(false);
-      }
-    } else {
-      setCpfInvalido(false);
-    }
+    setCpfInvalido(cpfComMascara.length === 14 && !validarCPF(cpfComMascara));
   };
 
-  const cpfValido = cpf.length === 14 && !cpfInvalido;
+  const handleCpfBlur = () => {
+    setCpfInvalido(cpf.length > 0 && !validarCPF(cpf));
+  };
+
+  const cpfValido = validarCPF(cpf);
 
   const handleRedefinir = async () => {
+    if (enviando.current || feedback.visivel) return;
+
+    if (!cpfValido) {
+      setCpfInvalido(true);
+      return;
+    }
+
+    enviando.current = true;
+    setCarregando(true);
+
+    Keyboard.dismiss();
+
     try {
-      const resposta = await esqueciSenha({ cpf: cpf });
-      Alert.alert(resposta);
-    } catch (error: any) {
-      Alert.alert(error.message);
+      const resposta = await esqueciSenha({
+        cpf: cpf.replace(/\D/g, ""),
+      });
+
+      exibirFeedback(
+        "sucesso",
+        resposta ||
+          "Solicitação realizada. Verifique seu e-mail para continuar a redefinição da senha.",
+      );
+    } catch (error: unknown) {
+      const { message } = tratarErroApi(error);
+
+      exibirFeedback("erro", message);
+    } finally {
+      enviando.current = false;
+      setCarregando(false);
     }
   };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <Header />
+
+      <ModalFeedback
+        visivel={feedback.visivel}
+        tipo={feedback.tipo}
+        mensagem={feedback.mensagem}
+        aoFechar={fecharFeedback}
+        titulo={
+          feedback.tipo === "sucesso" ? "Solicitação realizada" : undefined
+        }
+      />
+
       <View style={styles.content}>
-        <View style={[styles.card, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
-          <Text style={[styles.titulo, { color: colors.textoPrincipal }]}>Esqueceu a senha?</Text>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.superficie,
+              borderColor: colors.borda,
+            },
+          ]}
+        >
+          <Text style={[styles.titulo, { color: colors.textoPrincipal }]}>
+            Esqueceu a senha?
+          </Text>
 
           <View style={styles.grupoEntrada}>
-            <Text style={[styles.label, { color: colors.textoPrincipal }]}>CPF</Text>
+            <Text style={[styles.label, { color: colors.textoPrincipal }]}>
+              CPF
+            </Text>
+
             <TextInput
               style={[
                 styles.entrada,
-                { backgroundColor: colors.superficie, color: colors.textoPrincipal, borderColor: colors.borda },
+                {
+                  backgroundColor: colors.superficie,
+                  color: colors.textoPrincipal,
+                  borderColor: colors.borda,
+                },
                 cpfInvalido && { borderColor: colors.erro },
               ]}
               placeholder="000.000.000-00"
@@ -103,10 +194,13 @@ export default function EsqueceuSenhaScreen() {
               maxLength={14}
               value={cpf}
               onChangeText={handleCpfChange}
+              onBlur={handleCpfBlur}
+              editable={!carregando}
             />
+
             {cpfInvalido && (
               <Text style={[styles.textoErro, { color: colors.erro }]}>
-                CPF Inválido. Verifique os números
+                CPF inválido. Verifique os números.
               </Text>
             )}
           </View>
@@ -115,15 +209,36 @@ export default function EsqueceuSenhaScreen() {
             style={[
               styles.botao,
               { backgroundColor: colors.primario },
-              !cpfValido && { backgroundColor: colors.secundarioFundo, opacity: 0.6 },
+              !cpfValido && {
+                backgroundColor: colors.secundarioFundo,
+                opacity: 0.6,
+              },
+              carregando && { opacity: 0.7 },
             ]}
-            disabled={!cpfValido}
+            disabled={!cpfValido || carregando || feedback.visivel}
             onPress={handleRedefinir}
           >
-            <Text style={[styles.textoBotao, { color: colors.textoPrimario }]}>Redefinir a senha</Text>
+            {carregando ? (
+              <View style={styles.conteudoCarregando}>
+                <ActivityIndicator size="small" color={colors.textoPrimario} />
+
+                <Text
+                  style={[styles.textoBotao, { color: colors.textoPrimario }]}
+                >
+                  Enviando...
+                </Text>
+              </View>
+            ) : (
+              <Text
+                style={[styles.textoBotao, { color: colors.textoPrimario }]}
+              >
+                Redefinir a senha
+              </Text>
+            )}
           </TouchableOpacity>
         </View>
       </View>
+
       <Footer />
     </SafeAreaView>
   );
@@ -181,5 +296,11 @@ const styles = StyleSheet.create({
   textoBotao: {
     fontSize: 16,
     fontWeight: "bold",
+  },
+  conteudoCarregando: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
 });

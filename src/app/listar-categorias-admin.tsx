@@ -1,31 +1,62 @@
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { listarCategorias } from "../services/categoriaService";
 import HeaderComLogout from "@/components/HeaderComLogout";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
+import { tratarErroApi } from "../services/api";
+import {
+  CategoriaListagemResponse,
+  listarCategorias,
+} from "../services/categoriaService";
 
 export default function CategoriasScreen() {
   const router = useRouter();
   const { colors } = useTheme();
 
-  const [categorias, setCategorias] = useState<any[]>([]);
+  const [categorias, setCategorias] = useState<CategoriaListagemResponse[]>([]);
+
   const [carregando, setCarregando] = useState(true);
+  const [erroCarga, setErroCarga] = useState("");
 
-  useEffect(() => {
-    carregarCategorias();
-  }, []);
+  const carregarCategorias = useCallback(async () => {
+    setCarregando(true);
+    setErroCarga("");
 
-  const carregarCategorias = async () => {
     try {
       const dados = await listarCategorias();
       setCategorias(dados);
-    } catch (error: any) {
-      alert(error.message || "Erro ao carregar categorias.");
+    } catch (error: unknown) {
+      const { message } = tratarErroApi(error);
+      setErroCarga(message);
     } finally {
       setCarregando(false);
     }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      carregarCategorias();
+    }, [carregarCategorias]),
+  );
+
+  const formatarData = (valor?: string) => {
+    if (!valor) return "N/D";
+
+    const data = new Date(valor);
+
+    if (Number.isNaN(data.getTime())) {
+      return "N/D";
+    }
+
+    return data.toLocaleDateString("pt-BR");
   };
 
   return (
@@ -33,30 +64,97 @@ export default function CategoriasScreen() {
       <HeaderComLogout />
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>Categorias</Text>
+        <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>
+          Categorias
+        </Text>
 
         <TouchableOpacity
-          style={[styles.botaoNovaCategoria, { backgroundColor: colors.primario }]}
+          style={[
+            styles.botaoNovaCategoria,
+            { backgroundColor: colors.primario },
+          ]}
           onPress={() => router.push("/cadastrar-categoria-admin" as any)}
         >
-          <Text style={[styles.textoBotaoNovo, { color: colors.textoPrimario }]}>+ Nova categoria</Text>
+          <Text
+            style={[styles.textoBotaoNovo, { color: colors.textoPrimario }]}
+          >
+            + Nova categoria
+          </Text>
         </TouchableOpacity>
 
         {carregando ? (
-          <Text style={{ textAlign: "center", marginTop: 20, color: colors.textoSecundario }}>
-            Carregando...
-          </Text>
+          <ActivityIndicator
+            size="large"
+            color={colors.primario}
+            style={{ marginTop: 20 }}
+          />
+        ) : erroCarga ? (
+          <View style={styles.containerErro}>
+            <Text style={[styles.tituloErro, { color: colors.erro }]}>
+              Não foi possível carregar as categorias.
+            </Text>
+
+            <Text
+              style={[styles.mensagemErro, { color: colors.textoSecundario }]}
+            >
+              {erroCarga}
+            </Text>
+
+            <TouchableOpacity
+              style={[
+                styles.botaoTentarNovamente,
+                { backgroundColor: colors.primario },
+              ]}
+              onPress={carregarCategorias}
+            >
+              <Text
+                style={[styles.textoBotaoNovo, { color: colors.textoPrimario }]}
+              >
+                Tentar novamente
+              </Text>
+            </TouchableOpacity>
+          </View>
         ) : categorias.length === 0 ? (
-          <Text style={{ textAlign: "center", marginTop: 20, color: colors.textoSecundario }}>
+          <Text
+            style={{
+              textAlign: "center",
+              marginTop: 20,
+              color: colors.textoSecundario,
+            }}
+          >
             Nenhuma categoria cadastrada.
           </Text>
         ) : (
           categorias.map((cat) => (
-            <View key={cat.id} style={[styles.cardCategoria, { backgroundColor: colors.superficie, borderColor: colors.borda }]}>
+            <View
+              key={cat.id}
+              style={[
+                styles.cardCategoria,
+                {
+                  backgroundColor: colors.superficie,
+                  borderColor: colors.borda,
+                },
+              ]}
+            >
               <View style={styles.linhaTopoCard}>
-                <Text style={[styles.textoInfo, { color: colors.textoSecundario }]}>
-                  <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Código:</Text> {cat.id}
+                <Text
+                  style={[
+                    styles.textoInfo,
+                    {
+                      color: colors.textoSecundario,
+                      flex: 1,
+                      marginRight: 8,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[styles.negrito, { color: colors.textoPrincipal }]}
+                  >
+                    Código:
+                  </Text>{" "}
+                  {cat.id}
                 </Text>
+
                 <TouchableOpacity
                   onPress={() =>
                     router.push({
@@ -70,55 +168,114 @@ export default function CategoriasScreen() {
                     })
                   }
                 >
-                  <Text style={[styles.botaoEditarCard, { color: colors.primario }]}>✏️ Editar</Text>
+                  <Text
+                    style={[styles.botaoEditarCard, { color: colors.primario }]}
+                  >
+                    ✏️ Editar
+                  </Text>
                 </TouchableOpacity>
               </View>
-              <Text style={[styles.textoInfo, { color: colors.textoSecundario }]}>
-                <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Nome:</Text> {cat.nome}
-              </Text>
-              <Text style={[styles.textoInfo, { color: colors.textoSecundario }]}>
-                <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Data de cadastro:</Text>{" "}
-                {cat.dataCadastro
-                  ? new Date(cat.dataCadastro).toLocaleDateString()
-                  : "N/D"}
-              </Text>
-              <Text style={[styles.textoInfo, { color: colors.textoSecundario }]}>
-                <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Status:</Text>{" "}
+
+              <Text
+                style={[styles.textoInfo, { color: colors.textoSecundario }]}
+              >
                 <Text
-                  style={cat.status ? [styles.statusAtivo, { color: colors.sucesso }] : [styles.statusInativo, { color: colors.erro }]}
+                  style={[styles.negrito, { color: colors.textoPrincipal }]}
+                >
+                  Nome:
+                </Text>{" "}
+                {cat.nome}
+              </Text>
+
+              <Text
+                style={[styles.textoInfo, { color: colors.textoSecundario }]}
+              >
+                <Text
+                  style={[styles.negrito, { color: colors.textoPrincipal }]}
+                >
+                  Data de cadastro:
+                </Text>{" "}
+                {formatarData(cat.dataCadastro)}
+              </Text>
+
+              <Text
+                style={[styles.textoInfo, { color: colors.textoSecundario }]}
+              >
+                <Text
+                  style={[styles.negrito, { color: colors.textoPrincipal }]}
+                >
+                  Status:
+                </Text>{" "}
+                <Text
+                  style={
+                    cat.status
+                      ? [styles.statusAtivo, { color: colors.sucesso }]
+                      : [styles.statusInativo, { color: colors.erro }]
+                  }
                 >
                   {cat.status ? "ATIVO" : "INATIVO"}
                 </Text>
               </Text>
-              <Text style={[styles.textoInfo, { color: colors.textoSecundario }]}>
-                <Text style={[styles.negrito, { color: colors.textoPrincipal }]}>Descrição:</Text> {cat.descricao}
+
+              <Text
+                style={[styles.textoInfo, { color: colors.textoSecundario }]}
+              >
+                <Text
+                  style={[styles.negrito, { color: colors.textoPrincipal }]}
+                >
+                  Descrição:
+                </Text>{" "}
+                {cat.descricao}
               </Text>
             </View>
           ))
         )}
       </ScrollView>
 
-      <View style={[styles.footer, { backgroundColor: colors.superficie, borderTopColor: colors.borda }]}>
+      <View
+        style={[
+          styles.footer,
+          {
+            backgroundColor: colors.superficie,
+            borderTopColor: colors.borda,
+          },
+        ]}
+      >
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/perfil" as any)}
         >
           <Text style={styles.iconeFooter}>👤</Text>
-          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Meu perfil</Text>
+
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>
+            Meu perfil
+          </Text>
         </TouchableOpacity>
+
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/listar-ocorrencias-cidadao" as any)}
         >
           <Text style={styles.iconeFooter}>📋</Text>
-          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>Ocorrências</Text>
+
+          <Text style={[styles.labelFooter, { color: colors.textoPrincipal }]}>
+            Ocorrências
+          </Text>
         </TouchableOpacity>
+
         <TouchableOpacity
           style={styles.itemFooter}
           onPress={() => router.push("/listar-categorias-admin" as any)}
         >
           <Text style={styles.iconeFooter}>🗂️</Text>
-          <Text style={[styles.labelFooter, styles.ativoFooter, { color: colors.primario }]}>
+
+          <Text
+            style={[
+              styles.labelFooter,
+              styles.ativoFooter,
+              { color: colors.primario },
+            ]}
+          >
             Categorias
           </Text>
         </TouchableOpacity>
@@ -198,5 +355,28 @@ const styles = StyleSheet.create({
   },
   ativoFooter: {
     fontWeight: "bold",
+  },
+  containerErro: {
+    alignItems: "center",
+    marginTop: 20,
+    padding: 12,
+  },
+  tituloErro: {
+    fontSize: 15,
+    fontWeight: "bold",
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  mensagemErro: {
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: "center",
+    marginBottom: 16,
+  },
+  botaoTentarNovamente: {
+    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    alignItems: "center",
   },
 });

@@ -4,7 +4,6 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Switch,
@@ -15,31 +14,28 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import HeaderComLogout from "@/components/HeaderComLogout";
+import ModalFeedback from "@/components/ModalFeedback";
 import { useTheme } from "../context/ThemeContext";
+import { tratarErroApi } from "../services/api";
+import type { CategoriaListagemResponse } from "../services/categoriaService";
 import { listarCategorias } from "../services/categoriaService";
+import type { OcorrenciaListagemResponse } from "../services/ocorrenciaService";
 import { listarOcorrencias } from "../services/ocorrenciaService";
-
-interface Ocorrencia {
-  codigoOcorrencia: string;
-  categoriaNome: string;
-  nomeRua: string;
-  dataOcorrencia: string;
-  status: string;
-}
-
-interface Categoria {
-  id: string;
-  nome: string;
-}
 
 export default function ListarOcorrenciasScreen() {
   const router = useRouter();
   const { colors } = useTheme();
 
-  const [lista, setLista] = useState<Ocorrencia[]>([]);
-  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [lista, setLista] = useState<OcorrenciaListagemResponse[]>([]);
+  const [categorias, setCategorias] = useState<CategoriaListagemResponse[]>([]);
 
   const [carregando, setCarregando] = useState(true);
+  const [erroLista, setErroLista] = useState("");
+  const [erroCategorias, setErroCategorias] = useState("");
+  const [carregandoCategorias, setCarregandoCategorias] = useState(true);
+  const [tentativaLista, setTentativaLista] = useState(0);
+  const [tentativaCategorias, setTentativaCategorias] = useState(0);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [pagina, setPagina] = useState(0);
   const [totalPaginas, setTotalPaginas] = useState(0);
   const [totalElementos, setTotalElementos] = useState(0);
@@ -53,6 +49,11 @@ export default function ListarOcorrenciasScreen() {
     try {
       const storedRole = await AsyncStorage.getItem("@avisa_ai_role");
 
+      if (!storedRole) {
+        setFeedback("Sessão não identificada. Faça login novamente.");
+        return;
+      }
+
       const pathname =
         storedRole === "ADMIN"
           ? "/detalhes-ocorrencia-admin"
@@ -63,7 +64,7 @@ export default function ListarOcorrenciasScreen() {
         params: { id },
       });
     } catch {
-      Alert.alert("Erro", "Não foi possível identificar seu perfil.");
+      setFeedback("Não foi possível identificar seu perfil.");
     }
   };
 
@@ -71,17 +72,21 @@ export default function ListarOcorrenciasScreen() {
     let ativo = true;
 
     const carregarCategorias = async () => {
+      setCarregandoCategorias(true);
+      setErroCategorias("");
       try {
         const resposta = await listarCategorias();
-        const categoriasAtivas = resposta.filter((cat: any) => cat.status === true);
+        const categoriasAtivas = resposta.filter((cat) => cat.status === true);
 
         if (ativo) {
           setCategorias(categoriasAtivas);
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         if (ativo) {
-          Alert.alert(error.message || "Erro ao carregar categorias");
+          setErroCategorias(tratarErroApi(error).message);
         }
+      } finally {
+        if (ativo) setCarregandoCategorias(false);
       }
     };
 
@@ -90,7 +95,7 @@ export default function ListarOcorrenciasScreen() {
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [tentativaCategorias]);
 
   useFocusEffect(
     useCallback(() => {
@@ -98,6 +103,7 @@ export default function ListarOcorrenciasScreen() {
 
       async function carregarLista() {
         setCarregando(true);
+        setErroLista("");
 
         try {
           const dados = await listarOcorrencias({
@@ -109,16 +115,17 @@ export default function ListarOcorrenciasScreen() {
           });
 
           if (ativo) {
+            if (pagina > 0 && pagina >= dados.totalPages) {
+              setPagina(Math.max(0, dados.totalPages - 1));
+              return;
+            }
             setLista(dados.content);
             setTotalPaginas(dados.totalPages);
             setTotalElementos(dados.totalElements);
           }
-        } catch (error: any) {
+        } catch (error: unknown) {
           if (ativo) {
-            Alert.alert(
-              "Erro",
-              error.message || "Erro ao carregar ocorrências.",
-            );
+            setErroLista(tratarErroApi(error).message);
           }
         } finally {
           if (ativo) {
@@ -132,7 +139,7 @@ export default function ListarOcorrenciasScreen() {
       return () => {
         ativo = false;
       };
-    }, [pagina, status, categoria, feitosPorMim]),
+    }, [pagina, status, categoria, feitosPorMim, tentativaLista]),
   );
 
   const limparFiltros = () => {
@@ -169,8 +176,11 @@ export default function ListarOcorrenciasScreen() {
       case "CONCLUIDO":
       case "RESOLVIDA":
         return "Concluída";
+      case "ARQUIVADA":
+      case "ARQUIVADO":
+        return "Arquivada";
       default:
-        return valor || "Pendente";
+        return valor || "Não informado";
     }
   };
 
@@ -192,6 +202,12 @@ export default function ListarOcorrenciasScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <HeaderComLogout />
+      <ModalFeedback
+        visivel={feedback !== null}
+        tipo="erro"
+        mensagem={feedback ?? ""}
+        aoFechar={() => setFeedback(null)}
+      />
 
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -220,14 +236,19 @@ export default function ListarOcorrenciasScreen() {
               { backgroundColor: colors.superficie, borderColor: colors.borda },
             ]}
           >
-            <Text style={[styles.labelFiltro, { color: colors.textoPrincipal }]}>
+            <Text
+              style={[styles.labelFiltro, { color: colors.textoPrincipal }]}
+            >
               Status
             </Text>
 
             <View
               style={[
                 styles.pickerContainer,
-                { borderColor: colors.borda, backgroundColor: colors.superficie },
+                {
+                  borderColor: colors.borda,
+                  backgroundColor: colors.superficie,
+                },
               ]}
             >
               <Picker
@@ -239,24 +260,46 @@ export default function ListarOcorrenciasScreen() {
                 style={{ color: colors.textoPrincipal }}
                 dropdownIconColor={colors.textoPrincipal}
               >
-                <Picker.Item label="Todos" value="" color={colors.textoPrincipal} />
-                <Picker.Item label="Pendente" value="PENDENTE" color={colors.textoPrincipal} />
-                <Picker.Item label="Em andamento" value="EM_ANDAMENTO" color={colors.textoPrincipal} />
-                <Picker.Item label="Concluída" value="CONCLUIDA" color={colors.textoPrincipal} />
+                <Picker.Item
+                  label="Todos"
+                  value=""
+                  color={colors.textoPrincipal}
+                />
+                <Picker.Item
+                  label="Pendente"
+                  value="PENDENTE"
+                  color={colors.textoPrincipal}
+                />
+                <Picker.Item
+                  label="Em andamento"
+                  value="EM_ANDAMENTO"
+                  color={colors.textoPrincipal}
+                />
+                <Picker.Item
+                  label="Concluída"
+                  value="CONCLUIDA"
+                  color={colors.textoPrincipal}
+                />
               </Picker>
             </View>
 
-            <Text style={[styles.labelFiltro, { color: colors.textoPrincipal }]}>
+            <Text
+              style={[styles.labelFiltro, { color: colors.textoPrincipal }]}
+            >
               Categoria da ocorrência
             </Text>
 
             <View
               style={[
                 styles.pickerContainer,
-                { borderColor: colors.borda, backgroundColor: colors.superficie },
+                {
+                  borderColor: colors.borda,
+                  backgroundColor: colors.superficie,
+                },
               ]}
             >
               <Picker
+                enabled={!carregandoCategorias && !erroCategorias}
                 selectedValue={categoria}
                 onValueChange={(valor) => {
                   setCategoria(valor);
@@ -265,7 +308,11 @@ export default function ListarOcorrenciasScreen() {
                 style={{ color: colors.textoPrincipal }}
                 dropdownIconColor={colors.textoPrincipal}
               >
-                <Picker.Item label="Todas" value="" color={colors.textoPrincipal} />
+                <Picker.Item
+                  label="Todas"
+                  value=""
+                  color={colors.textoPrincipal}
+                />
                 {categorias.map((cat) => (
                   <Picker.Item
                     key={cat.id}
@@ -276,6 +323,32 @@ export default function ListarOcorrenciasScreen() {
                 ))}
               </Picker>
             </View>
+
+            {carregandoCategorias ? (
+              <Text
+                style={[
+                  styles.textoCarregando,
+                  { color: colors.textoSecundario, marginBottom: 12 },
+                ]}
+              >
+                Carregando categorias...
+              </Text>
+            ) : erroCategorias ? (
+              <View style={{ marginBottom: 12 }}>
+                <Text style={[styles.mensagemErro, { color: colors.erro }]}>
+                  {erroCategorias}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setTentativaCategorias((v) => v + 1)}
+                >
+                  <Text
+                    style={[styles.textoLimpar, { color: colors.primario }]}
+                  >
+                    Tentar carregar categorias novamente
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
 
             <View style={styles.switchLinha}>
               <Text
@@ -308,8 +381,10 @@ export default function ListarOcorrenciasScreen() {
           </View>
         )}
 
-        {!carregando && (
-          <Text style={[styles.totalOcorrencias, { color: colors.textoSecundario }]}>
+        {!carregando && !erroLista && (
+          <Text
+            style={[styles.totalOcorrencias, { color: colors.textoSecundario }]}
+          >
             {totalElementos} ocorrência(s) encontrada(s)
           </Text>
         )}
@@ -317,12 +392,35 @@ export default function ListarOcorrenciasScreen() {
         {carregando ? (
           <View style={styles.carregamento}>
             <ActivityIndicator size="large" color={colors.primario} />
-            <Text style={[styles.textoCarregando, { color: colors.textoSecundario }]}>
+            <Text
+              style={[
+                styles.textoCarregando,
+                { color: colors.textoSecundario },
+              ]}
+            >
               Carregando ocorrências...
             </Text>
           </View>
+        ) : erroLista ? (
+          <View style={styles.containerErro}>
+            <Text style={[styles.mensagemErro, { color: colors.erro }]}>
+              {erroLista}
+            </Text>
+            <TouchableOpacity
+              style={[styles.botaoPagina, { backgroundColor: colors.primario }]}
+              onPress={() => setTentativaLista((v) => v + 1)}
+            >
+              <Text
+                style={[styles.textoPagina, { color: colors.textoPrimario }]}
+              >
+                Tentar novamente
+              </Text>
+            </TouchableOpacity>
+          </View>
         ) : lista.length === 0 ? (
-          <Text style={[styles.mensagemVazia, { color: colors.textoSecundario }]}>
+          <Text
+            style={[styles.mensagemVazia, { color: colors.textoSecundario }]}
+          >
             Nenhuma ocorrência encontrada.
           </Text>
         ) : (
@@ -331,21 +429,39 @@ export default function ListarOcorrenciasScreen() {
               key={item.codigoOcorrencia}
               style={[
                 styles.cardOcorrencia,
-                { backgroundColor: colors.superficie, borderColor: colors.borda },
+                {
+                  backgroundColor: colors.superficie,
+                  borderColor: colors.borda,
+                },
               ]}
               onPress={() => abrirDetalhesOcorrencia(item.codigoOcorrencia)}
             >
               <View style={styles.cardConteudo}>
                 <View style={styles.cardInformacoes}>
-                  <Text style={[styles.tituloCard, { color: colors.textoPrincipal }]}>
+                  <Text
+                    style={[
+                      styles.tituloCard,
+                      { color: colors.textoPrincipal },
+                    ]}
+                  >
                     {item.categoriaNome || "Ocorrência"}
                   </Text>
 
-                  <Text style={[styles.textoCard, { color: colors.textoSecundario }]}>
+                  <Text
+                    style={[
+                      styles.textoCard,
+                      { color: colors.textoSecundario },
+                    ]}
+                  >
                     {item.nomeRua || "Endereço não informado"}
                   </Text>
 
-                  <Text style={[styles.textoCard, { color: colors.textoSecundario }]}>
+                  <Text
+                    style={[
+                      styles.textoCard,
+                      { color: colors.textoSecundario },
+                    ]}
+                  >
                     {formatarData(item.dataOcorrencia)}
                   </Text>
                 </View>
@@ -376,7 +492,7 @@ export default function ListarOcorrenciasScreen() {
           ))
         )}
 
-        {!carregando && totalPaginas > 0 && (
+        {!carregando && !erroLista && totalPaginas > 0 && (
           <View style={styles.paginacao}>
             <TouchableOpacity
               disabled={pagina === 0}
@@ -390,12 +506,16 @@ export default function ListarOcorrenciasScreen() {
                 },
               ]}
             >
-              <Text style={[styles.textoPagina, { color: colors.textoPrimario }]}>
+              <Text
+                style={[styles.textoPagina, { color: colors.textoPrimario }]}
+              >
                 ◀ Anterior
               </Text>
             </TouchableOpacity>
 
-            <Text style={[styles.indicadorPagina, { color: colors.textoPrincipal }]}>
+            <Text
+              style={[styles.indicadorPagina, { color: colors.textoPrincipal }]}
+            >
               {pagina + 1} de {totalPaginas}
             </Text>
 
@@ -413,7 +533,9 @@ export default function ListarOcorrenciasScreen() {
                 },
               ]}
             >
-              <Text style={[styles.textoPagina, { color: colors.textoPrimario }]}>
+              <Text
+                style={[styles.textoPagina, { color: colors.textoPrimario }]}
+              >
                 Próxima ▶
               </Text>
             </TouchableOpacity>
@@ -503,6 +625,8 @@ const styles = StyleSheet.create({
   totalOcorrencias: { fontSize: 12, marginBottom: 12 },
   carregamento: { alignItems: "center", marginTop: 30, gap: 12 },
   textoCarregando: { fontSize: 14 },
+  containerErro: { alignItems: "center", marginVertical: 30, gap: 12 },
+  mensagemErro: { fontSize: 14, lineHeight: 20, textAlign: "center" },
   mensagemVazia: { textAlign: "center", marginVertical: 30 },
   cardOcorrencia: {
     borderRadius: 8,

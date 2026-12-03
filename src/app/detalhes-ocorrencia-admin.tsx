@@ -1,11 +1,12 @@
 import HeaderComLogout from "@/components/HeaderComLogout";
+import ModalFeedback, { type TipoFeedback } from "@/components/ModalFeedback";
+import { Ionicons } from "@expo/vector-icons";
 import { Picker } from "@react-native-picker/picker";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   LayoutAnimation,
   Modal,
@@ -20,42 +21,60 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
+import { tratarErroApi } from "../services/api";
 import {
   atualizarGrauCriticidadeOcorrencia,
   atualizarOcorrencia,
-  buscarOcorrenciaPorId
+  buscarOcorrenciaPorId,
 } from "../services/ocorrenciaService";
 // =====================================================
-// TIPOS E DADOS FICTÍCIOS
+// TIPOS E DTOs DO BACK-END
 // =====================================================
 type StatusOcorrencia = "PENDENTE" | "EM_ANDAMENTO" | "CONCLUIDO" | "ARQUIVADO";
 type GrauCriticidade = "BAIXO" | "MEDIO" | "ALTO" | "URGENTE";
-const PRAZOS_CRITICIDADE: Record<GrauCriticidade, number> = {
-  BAIXO: 30,
-  MEDIO: 14,
-  ALTO: 7,
-  URGENTE: 3,
-};
 const normalizarCriticidade = (valor?: string): GrauCriticidade => {
-  const normalizado = (valor || "MEDIO").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const normalizado = (valor || "MEDIO")
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
   if (["BAIXO", "MEDIO", "ALTO", "URGENTE"].includes(normalizado)) {
     return normalizado as GrauCriticidade;
   }
   return "MEDIO";
 };
-const calcularDataPrazo = (dataOcorrencia?: string, dias = 14): string => {
-  if (!dataOcorrencia) return "Data indisponível";
-  let dataBase: Date;
-  const brasileira = dataOcorrencia.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
-  if (brasileira) {
-    dataBase = new Date(Number(brasileira[3]), Number(brasileira[2]) - 1, Number(brasileira[1]));
-  } else {
-    dataBase = new Date(dataOcorrencia);
-  }
-  if (Number.isNaN(dataBase.getTime())) return "Data indisponível";
-  dataBase.setDate(dataBase.getDate() + dias);
-  return dataBase.toLocaleDateString("pt-BR");
-};
+interface HistoricoAtualizacaoResponse {
+  status: StatusOcorrencia;
+  descricao: string;
+  urlFoto: string | null;
+  responsavelNome: string;
+  dataEnvio: string;
+}
+
+interface OcorrenciaCompletaResponse {
+  codigoOcorrencia: string;
+  categoriaNome: string;
+  descricao: string;
+  dataOcorrencia: string;
+  urlFoto: string | null;
+  localizacao: {
+    logradouro?: string;
+    bairro?: string;
+    cidade?: string;
+    estado?: string;
+    latitude?: number;
+    longitude?: number;
+  };
+  avaliacoesPositivas: number;
+  avaliacoesNegativas: number;
+  statusOcorrencia: StatusOcorrencia;
+  grauCriticidade: GrauCriticidade;
+  prazoMaximo: string | null;
+  historicoAtualizacoes: HistoricoAtualizacaoResponse[];
+  usuarioLogadoJaAvaliou: boolean;
+  tipoAvaliacao: string | null;
+}
+
 type HistoricoItem = {
   id: string;
   status: StatusOcorrencia;
@@ -65,28 +84,6 @@ type HistoricoItem = {
   horario: string;
   foto: string | null;
 };
-const historicoInicial: HistoricoItem[] = [
-  {
-    id: "1",
-    status: "PENDENTE",
-    descricao:
-      "Ocorrência registrada com sucesso e encaminhada para análise da equipe responsável.",
-    responsavel: "Sistema",
-    data: "10/11/2026",
-    horario: "09:15",
-    foto: null,
-  },
-  {
-    id: "2",
-    status: "EM_ANDAMENTO",
-    descricao:
-      "Uma equipe de manutenção foi direcionada ao local para avaliar o problema e iniciar os reparos necessários.",
-    responsavel: "Administrador",
-    data: "10/11/2026",
-    horario: "11:30",
-    foto: null,
-  },
-];
 // =====================================================
 // COMPONENTE PRINCIPAL
 // =====================================================
@@ -94,12 +91,14 @@ export default function DetalhesOcorrenciaAdminScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const params = useLocalSearchParams();
-  const ocorrenciaId = (params.id as string) || "1";
-  const [ocorrencia, setOcorrencia] = useState<any>(null);
+  const ocorrenciaId = typeof params.id === "string" ? params.id : "";
+  const [ocorrencia, setOcorrencia] =
+    useState<OcorrenciaCompletaResponse | null>(null);
   const [carregando, setCarregando] = useState(true);
-  const [grauCriticidade, setGrauCriticidade] = useState<GrauCriticidade>("BAIXO");
+  const [grauCriticidade, setGrauCriticidade] =
+    useState<GrauCriticidade>("BAIXO");
   // Histórico
-  const [historico, setHistorico] = useState<HistoricoItem[]>(historicoInicial);
+  const [historico, setHistorico] = useState<HistoricoItem[]>([]);
   const [historicoAberto, setHistoricoAberto] = useState(false);
   // Modal de atualização
   const [modalAtualizacaoVisivel, setModalAtualizacaoVisivel] = useState(false);
@@ -109,6 +108,27 @@ export default function DetalhesOcorrenciaAdminScreen() {
     null,
   );
   const [salvando, setSalvando] = useState(false);
+  const [escolhendoOrigem, setEscolhendoOrigem] = useState(false);
+  const [selecionandoFoto, setSelecionandoFoto] = useState(false);
+  const selecionandoFotoRef = useRef(false);
+  const [alterandoGrau, setAlterandoGrau] = useState(false);
+  const ocupada = useRef(false);
+  const [feedback, setFeedback] = useState<{
+    tipo: TipoFeedback;
+    mensagem: string;
+    titulo?: string;
+    aoConfirmar?: () => void;
+  } | null>(null);
+  const [erroDescricao, setErroDescricao] = useState("");
+  const [erroStatus, setErroStatus] = useState("");
+  const [erroCarga, setErroCarga] = useState("");
+  const [mensagemRapida, setMensagemRapida] = useState("");
+  useEffect(() => {
+    if (!mensagemRapida) return;
+    const timer = setTimeout(() => setMensagemRapida(""), 3500);
+    return () => clearTimeout(timer);
+  }, [mensagemRapida]);
+
   // =================================================
   // ANIMAÇÃO ANDROID
   // =================================================
@@ -126,14 +146,55 @@ export default function DetalhesOcorrenciaAdminScreen() {
   useEffect(() => {
     carregarDetalhes();
   }, [ocorrenciaId]);
-  const carregarDetalhes = async () => {
+  const carregarDetalhes = async (inicial = true) => {
+    if (inicial) {
+      setCarregando(true);
+      setOcorrencia(null);
+      setHistorico([]);
+    }
+    setErroCarga("");
     try {
-      const dados = await buscarOcorrenciaPorId(ocorrenciaId);
+      if (!ocorrenciaId)
+        throw { status: 0, message: "Código da ocorrência não informado." };
+      const dados: OcorrenciaCompletaResponse =
+        await buscarOcorrenciaPorId(ocorrenciaId);
       setOcorrencia(dados);
       setNovoStatus(normalizarStatus(dados?.statusOcorrencia || "PENDENTE"));
       setGrauCriticidade(normalizarCriticidade(dados?.grauCriticidade));
-    } catch (error: any) {
-      alert(error.message || "Erro ao carregar detalhes da ocorrência.");
+      const registros: HistoricoAtualizacaoResponse[] =
+        dados.historicoAtualizacoes ?? [];
+      setHistorico(
+        registros.map((item, index) => {
+          const data = new Date(item.dataEnvio);
+          const valida = !Number.isNaN(data.getTime());
+          return {
+            id: `${item.dataEnvio}-${index}`,
+            status: item.status,
+            descricao: item.descricao,
+            responsavel: item.responsavelNome || "Não informado",
+            data: valida
+              ? data.toLocaleDateString("pt-BR")
+              : "Data indisponível",
+            horario: valida
+              ? data.toLocaleTimeString("pt-BR", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : "",
+            foto: item.urlFoto || null,
+          };
+        }),
+      );
+    } catch (error: unknown) {
+      const mensagem = tratarErroApi(error).message;
+      setErroCarga(mensagem);
+      if (!inicial)
+        setFeedback({
+          tipo: "aviso",
+          mensagem:
+            "Alteração salva, mas não foi possível recarregar os detalhes. " +
+            mensagem,
+        });
     } finally {
       setCarregando(false);
     }
@@ -142,7 +203,12 @@ export default function DetalhesOcorrenciaAdminScreen() {
   // NORMALIZAR STATUS
   // =================================================
   const normalizarStatus = (status: string): StatusOcorrencia => {
-    const statusNormalizado = status.trim().toUpperCase().replace(/ /g, "_");
+    const statusNormalizado = status
+      .trim()
+      .toUpperCase()
+      .replace(/ /g, "_")
+      .replace(/^CONCLUIDA$/, "CONCLUIDO")
+      .replace(/^ARQUIVADA$/, "ARQUIVADO");
     if (
       statusNormalizado === "PENDENTE" ||
       statusNormalizado === "EM_ANDAMENTO" ||
@@ -155,17 +221,24 @@ export default function DetalhesOcorrenciaAdminScreen() {
   };
 
   const handleGrauCriticidade = async (grau: GrauCriticidade) => {
-  if (!ocorrencia?.codigoOcorrencia) return;
-
-  try {
-    await atualizarGrauCriticidadeOcorrencia(ocorrencia.codigoOcorrencia, grau);
-  } catch (error) {
-    console.error("Erro ao atualizar grau de criticidade:", error);
-  }
-};
+    if (!ocorrenciaId || grau === grauCriticidade || ocupada.current) return;
+    ocupada.current = true;
+    setAlterandoGrau(true);
+    try {
+      await atualizarGrauCriticidadeOcorrencia(ocorrenciaId, grau);
+      setGrauCriticidade(grau);
+      setMensagemRapida("Grau de criticidade atualizado.");
+      await carregarDetalhes(false);
+    } catch (error: unknown) {
+      setFeedback({ tipo: "erro", mensagem: tratarErroApi(error).message });
+    } finally {
+      ocupada.current = false;
+      setAlterandoGrau(false);
+    }
+  };
 
   const formatarStatus = (status: string) => {
-    switch (status) {
+    switch (normalizarStatus(status)) {
       case "PENDENTE":
         return "Pendente";
       case "EM_ANDAMENTO":
@@ -202,123 +275,148 @@ export default function DetalhesOcorrenciaAdminScreen() {
     setNovoStatus(normalizarStatus(ocorrencia?.statusOcorrencia || "PENDENTE"));
     setDescricaoAtualizacao("");
     setImagemAtualizacao(null);
+    setErroDescricao("");
+    setErroStatus("");
+    setEscolhendoOrigem(false);
     setModalAtualizacaoVisivel(true);
   };
   const fecharModalAtualizacao = () => {
-    if (salvando) return;
+    if (salvando || selecionandoFotoRef.current) return;
+    if (escolhendoOrigem) {
+      setEscolhendoOrigem(false);
+      return;
+    }
     setModalAtualizacaoVisivel(false);
   };
   // =================================================
-  // SELECIONAR FOTO DA GALERIA
+  // SELECIONAR FOTO OPCIONAL: CÂMERA OU GALERIA
   // =================================================
-  const selecionarImagem = async () => {
+  const selecionarImagem = async (origem: "camera" | "galeria") => {
+    if (ocupada.current || selecionandoFotoRef.current) return;
+    setEscolhendoOrigem(false);
+    selecionandoFotoRef.current = true;
+    setSelecionandoFoto(true);
     try {
-      const permissao = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const permissao =
+        origem === "camera"
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permissao.granted) {
-        Alert.alert(
-          "Permissão necessária",
-          "Precisamos de acesso à galeria para selecionar uma foto.",
-        );
+        setFeedback({
+          tipo: "aviso",
+          titulo: "Permissão necessária",
+          mensagem:
+            origem === "camera"
+              ? "Autorize o acesso à câmera para tirar uma foto. Você também pode continuar sem foto."
+              : "Autorize o acesso à galeria para selecionar uma foto. Você também pode continuar sem foto.",
+        });
         return;
       }
-      const resultado = await ImagePicker.launchImageLibraryAsync({
+      const opcoes: ImagePicker.ImagePickerOptions = {
         mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
-      });
+      };
+      const resultado =
+        origem === "camera"
+          ? await ImagePicker.launchCameraAsync(opcoes)
+          : await ImagePicker.launchImageLibraryAsync(opcoes);
       if (!resultado.canceled && resultado.assets.length > 0) {
         setImagemAtualizacao(resultado.assets[0].uri);
       }
-    } catch (error) {
-      Alert.alert("Erro", "Não foi possível selecionar a imagem.");
+    } catch {
+      setFeedback({
+        tipo: "erro",
+        mensagem:
+          origem === "camera"
+            ? "Não foi possível tirar a foto."
+            : "Não foi possível selecionar a imagem.",
+      });
+    } finally {
+      selecionandoFotoRef.current = false;
+      setSelecionandoFoto(false);
     }
   };
-  const formatarData = (dataIso: Date) => {
-    if (!dataIso) return "11/04/2025, 11:39"; // Fallback caso venha nulo
+  const formatarData = (dataIso?: string | null) => {
+    if (!dataIso) return "Data indisponível";
 
     const data = new Date(dataIso);
-    
-    // Verifica se a data é válida
-    if (isNaN(data.getTime())) return dataIso;
 
-    return new Intl.DateTimeFormat('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
+    // Verifica se a data é válida
+    if (isNaN(data.getTime())) return "Data indisponível";
+
+    return new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     }).format(data);
   };
 
   // =================================================
   // REGISTRAR ATUALIZAÇÃO
   // =================================================
-  const registrarAtualizacao = async () => {
-    if (!descricaoAtualizacao.trim()) {
-      Alert.alert(
-        "Descrição obrigatória",
-        "Informe uma descrição para registrar a atualização.",
-      );
-      return;
-    }
-    if (
-      normalizarStatus(ocorrencia?.statusOcorrencia || "PENDENTE") ===
-      novoStatus
-    ) {
-      Alert.alert(
-        "Status não alterado",
-        "Selecione um status diferente do status atual da ocorrência.",
-      );
-      return;
-    }
+  const salvarAtualizacao = async () => {
+    if (ocupada.current || selecionandoFotoRef.current) return;
+    ocupada.current = true;
+    setSalvando(true);
     try {
-      setSalvando(true);
-      // Mantém a integração com o serviço existente.
-      // Atualmente, ele recebe somente o novo status.
-      await atualizarOcorrencia(ocorrenciaId, novoStatus);
-      // Data e horário locais
-      const agora = new Date();
-      const data = agora.toLocaleDateString("pt-BR");
-      const horario = agora.toLocaleTimeString("pt-BR", {
-        hour: "2-digit",
-        minute: "2-digit",
+      await atualizarOcorrencia(ocorrenciaId, {
+        novoStatus,
+        descricaoAtualizacao: descricaoAtualizacao.trim(),
+        fotoUri: imagemAtualizacao ?? undefined,
       });
-      // Cria registro local para simular o histórico.
-      const novaAtualizacao: HistoricoItem = {
-        id: `${Date.now()}`,
-        status: novoStatus,
-        descricao: descricaoAtualizacao.trim(),
-        responsavel: "Administrador",
-        data,
-        horario,
-        foto: imagemAtualizacao,
-      };
+      setOcorrencia((atual) =>
+        atual ? { ...atual, statusOcorrencia: novoStatus } : atual,
+      );
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setHistorico((atual) => [...atual, novaAtualizacao]);
-      // Atualiza o status visualmente sem depender de novo carregamento.
-      setOcorrencia((atual: any) => ({
-        ...atual,
-        statusOcorrencia: novoStatus,
-      }));
       setHistoricoAberto(true);
       setModalAtualizacaoVisivel(false);
       setDescricaoAtualizacao("");
       setImagemAtualizacao(null);
-      Alert.alert(
-        "Atualização registrada!",
-        "O status foi atualizado e a nova entrada foi adicionada ao histórico visual.",
-      );
-      // Atualiza os dados da ocorrência vindos do backend.
-      carregarDetalhes();
-    } catch (error: any) {
-      Alert.alert(
-        "Erro",
-        error.message || "Não foi possível atualizar a ocorrência.",
-      );
+      setMensagemRapida("Atualização registrada com sucesso.");
+      await carregarDetalhes(false);
+    } catch (error: unknown) {
+      setFeedback({ tipo: "erro", mensagem: tratarErroApi(error).message });
     } finally {
+      ocupada.current = false;
       setSalvando(false);
     }
+  };
+
+  const registrarAtualizacao = () => {
+    if (ocupada.current || feedback || selecionandoFotoRef.current) return;
+    const descricaoErro =
+      descricaoAtualizacao.trim().length < 10
+        ? "A descrição da atualização deve ter no mínimo 10 caracteres."
+        : "";
+    const statusErro =
+      normalizarStatus(ocorrencia?.statusOcorrencia || "PENDENTE") ===
+      novoStatus
+        ? "Selecione um status diferente do atual."
+        : "";
+    setErroDescricao(descricaoErro);
+    setErroStatus(statusErro);
+    if (descricaoErro || statusErro) return;
+    if (novoStatus === "ARQUIVADO" || novoStatus === "CONCLUIDO") {
+      setFeedback({
+        tipo: "confirmacao",
+        titulo:
+          novoStatus === "ARQUIVADO"
+            ? "Arquivar ocorrência?"
+            : "Concluir ocorrência?",
+        mensagem:
+          "Confirme a finalização desta ocorrência com o status selecionado.",
+        aoConfirmar: () => {
+          setFeedback(null);
+          void salvarAtualizacao();
+        },
+      });
+      return;
+    }
+    void salvarAtualizacao();
   };
   // =================================================
   // ACCORDION
@@ -366,13 +464,13 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 >
                   Código:
                 </Text>{" "}
-                #{ocorrencia.codigoOcorrencia.substring(0, 5) || "01246"}{" "}
+                #{ocorrencia.codigoOcorrencia?.substring(0, 5) || "—"}{" "}
                 <Text
                   style={[styles.negrito, { color: colors.textoPrincipal }]}
                 >
                   Categoria:
                 </Text>{" "}
-                {ocorrencia?.categoriaNome || "Buraco"}
+                {ocorrencia?.categoriaNome || "Não informada"}
               </Text>
               <Text
                 style={[styles.textoInfo, { color: colors.textoSecundario }]}
@@ -384,43 +482,87 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 </Text>{" "}
                 {formatarData(ocorrencia?.dataOcorrencia).toString()}
               </Text>
+              <Text
+                style={[styles.labelFoto, { color: colors.textoPrincipal }]}
+              >
+                Descrição da ocorrência:
+              </Text>
+              <Text
+                style={[styles.textoInfo, { color: colors.textoSecundario }]}
+              >
+                {ocorrencia.descricao || "Não informada"}
+              </Text>
               {/* GRAU DE CRITICIDADE - EDITÁVEL */}
-              <Text style={[styles.labelFoto, { color: colors.textoPrincipal }]}>Grau de criticidade:</Text>
+              <Text
+                style={[styles.labelFoto, { color: colors.textoPrincipal }]}
+              >
+                Grau de criticidade:
+              </Text>
               <View
                 style={[
                   styles.pickerContainer,
-                  { backgroundColor: colors.secundarioFundo, borderColor: colors.borda },
+                  {
+                    backgroundColor: colors.secundarioFundo,
+                    borderColor: colors.borda,
+                  },
                 ]}
               >
                 <Picker
                   selectedValue={grauCriticidade}
+                  enabled={!alterandoGrau && !salvando}
                   onValueChange={(valor) => {
                     const novoGrau = valor as GrauCriticidade;
-                    setGrauCriticidade(novoGrau);
-                    handleGrauCriticidade(novoGrau);
+                    void handleGrauCriticidade(novoGrau);
                   }}
                   style={{ flex: 1, color: colors.textoPrincipal }}
                   dropdownIconColor={colors.textoPrincipal}
                 >
-                  <Picker.Item label="Baixo" value="BAIXO" color={colors.textoPrincipal} />
-                  <Picker.Item label="Médio" value="MEDIO" color={colors.textoPrincipal} />
-                  <Picker.Item label="Alto" value="ALTO" color={colors.textoPrincipal} />
-                  <Picker.Item label="Urgente" value="URGENTE" color={colors.textoPrincipal} />
+                  <Picker.Item
+                    label="Baixo"
+                    value="BAIXO"
+                    color={colors.textoPrincipal}
+                  />
+                  <Picker.Item
+                    label="Médio"
+                    value="MEDIO"
+                    color={colors.textoPrincipal}
+                  />
+                  <Picker.Item
+                    label="Alto"
+                    value="ALTO"
+                    color={colors.textoPrincipal}
+                  />
+                  <Picker.Item
+                    label="Urgente"
+                    value="URGENTE"
+                    color={colors.textoPrincipal}
+                  />
                 </Picker>
               </View>
               {/* PRAZO MÁXIMO - SOMENTE LEITURA */}
-              <Text style={[styles.labelFoto, { color: colors.textoPrincipal }]}>Prazo máximo (não editável):</Text>
+              <Text
+                style={[styles.labelFoto, { color: colors.textoPrincipal }]}
+              >
+                Prazo máximo (não editável):
+              </Text>
               <View
                 style={[
                   styles.prazoContainer,
-                  { backgroundColor: colors.secundarioFundo, borderColor: colors.borda },
+                  {
+                    backgroundColor: colors.secundarioFundo,
+                    borderColor: colors.borda,
+                  },
                 ]}
               >
-                <Text style={[styles.prazoTexto, { color: colors.textoPrincipal }]}>
-                  {calcularDataPrazo(ocorrencia?.dataOcorrencia, PRAZOS_CRITICIDADE[grauCriticidade])}
+                <Text
+                  style={[styles.prazoTexto, { color: colors.textoPrincipal }]}
+                >
+                  {formatarData(ocorrencia.prazoMaximo)}
                 </Text>
-                <Text style={[styles.prazoAjuda, { color: colors.textoSecundario }]}>
-                  {PRAZOS_CRITICIDADE[grauCriticidade]} dias após a data de envio
+                <Text
+                  style={[styles.prazoAjuda, { color: colors.textoSecundario }]}
+                >
+                  Prazo informado pelo sistema
                 </Text>
               </View>
               {/* STATUS ATUAL */}
@@ -460,6 +602,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   { backgroundColor: colors.primario },
                 ]}
                 onPress={abrirModalAtualizacao}
+                disabled={alterandoGrau || salvando}
                 activeOpacity={0.8}
               >
                 <Text style={styles.iconeBotaoAtualizar}>✏️</Text>
@@ -487,7 +630,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 >
                   Rua:
                 </Text>{" "}
-                {ocorrencia?.localizacao?.logradouro || "Avenida Tiradentes"}
+                {ocorrencia?.localizacao?.logradouro || "Não informado"}
               </Text>
               <Text
                 style={[styles.textoInfo, { color: colors.textoSecundario }]}
@@ -497,13 +640,13 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 >
                   Latitude:
                 </Text>{" "}
-                {ocorrencia?.localizacao?.latitude || "-23.290938"}{" "}
+                {ocorrencia?.localizacao?.latitude ?? "Não informada"}{" "}
                 <Text
                   style={[styles.negrito, { color: colors.textoPrincipal }]}
                 >
                   Longitude:
                 </Text>{" "}
-                {ocorrencia?.localizacao?.longitude || "-47.298299"}
+                {ocorrencia?.localizacao?.longitude ?? "Não informada"}
               </Text>
               {/* FOTO ORIGINAL */}
               <Text
@@ -599,6 +742,11 @@ export default function DetalhesOcorrenciaAdminScreen() {
               {/* CONTEÚDO DO HISTÓRICO */}
               {historicoAberto && (
                 <View style={styles.historicoContainer}>
+                  {historico.length === 0 && (
+                    <Text style={{ color: colors.textoSecundario }}>
+                      Nenhum registro de histórico disponível.
+                    </Text>
+                  )}
                   {historico.map((item, index) => {
                     const corStatus = obterCorStatus(item.status);
                     return (
@@ -712,7 +860,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   <Text
                     style={[styles.negrito, { color: colors.textoPrincipal }]}
                   >
-                    {ocorrencia?.avaliacoesPositivas ?? 2}
+                    {ocorrencia?.avaliacoesPositivas ?? "—"}
                   </Text>
                 </View>
                 <View style={styles.avaliacaoBox}>
@@ -725,22 +873,28 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   <Text
                     style={[styles.negrito, { color: colors.textoPrincipal }]}
                   >
-                    {ocorrencia?.avaliacoesNegativas ?? 327}
+                    {ocorrencia?.avaliacoesNegativas ?? "—"}
                   </Text>
                 </View>
               </View>
             </View>
           </>
         ) : (
-          <Text
-            style={{
-              color: colors.textoSecundario,
-              textAlign: "center",
-              marginTop: 30,
-            }}
-          >
-            Ocorrência não encontrada.
-          </Text>
+          <View style={{ marginTop: 30, gap: 12 }}>
+            <Text
+              style={{ color: colors.textoSecundario, textAlign: "center" }}
+            >
+              {erroCarga || "Ocorrência não encontrada."}
+            </Text>
+            <TouchableOpacity
+              onPress={() => void carregarDetalhes()}
+              style={[styles.botaoSalvar, { backgroundColor: colors.primario }]}
+            >
+              <Text style={{ color: colors.textoPrimario }}>
+                Tentar novamente
+              </Text>
+            </TouchableOpacity>
+          </View>
         )}
       </ScrollView>
       {/* =============================================
@@ -793,7 +947,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
           MODAL - REGISTRAR ATUALIZAÇÃO
       ============================================= */}
       <Modal
-        visible={modalAtualizacaoVisivel}
+        visible={modalAtualizacaoVisivel && !feedback}
         transparent
         animationType="slide"
         onRequestClose={fecharModalAtualizacao}
@@ -831,7 +985,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 </View>
                 <TouchableOpacity
                   onPress={fecharModalAtualizacao}
-                  disabled={salvando}
+                  disabled={salvando || selecionandoFoto}
                   style={styles.botaoFecharModal}
                 >
                   <Text
@@ -861,15 +1015,16 @@ export default function DetalhesOcorrenciaAdminScreen() {
               >
                 <Picker
                   selectedValue={novoStatus}
-                  onValueChange={(valor) =>
-                    setNovoStatus(valor as StatusOcorrencia)
-                  }
+                  onValueChange={(valor) => {
+                    setNovoStatus(valor as StatusOcorrencia);
+                    setErroStatus("");
+                  }}
                   style={{
                     flex: 1,
                     color: colors.textoPrincipal,
                   }}
                   dropdownIconColor={colors.textoPrincipal}
-                  enabled={!salvando}
+                  enabled={!salvando && !selecionandoFoto}
                 >
                   <Picker.Item
                     label="Pendente"
@@ -893,6 +1048,11 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   />
                 </Picker>
               </View>
+              {erroStatus ? (
+                <Text style={{ color: colors.erro, marginTop: 4 }}>
+                  {erroStatus}
+                </Text>
+              ) : null}
               {/* DESCRIÇÃO */}
               <Text
                 style={[styles.labelModal, { color: colors.textoPrincipal }]}
@@ -904,7 +1064,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   styles.inputDescricao,
                   {
                     backgroundColor: colors.secundarioFundo,
-                    borderColor: colors.borda,
+                    borderColor: erroDescricao ? colors.erro : colors.borda,
                     color: colors.textoPrincipal,
                   },
                 ]}
@@ -914,17 +1074,24 @@ export default function DetalhesOcorrenciaAdminScreen() {
                 numberOfLines={5}
                 textAlignVertical="top"
                 value={descricaoAtualizacao}
-                onChangeText={setDescricaoAtualizacao}
-                editable={!salvando}
-                maxLength={1000}
+                onChangeText={(texto) => {
+                  setDescricaoAtualizacao(texto);
+                  setErroDescricao("");
+                }}
+                editable={!salvando && !selecionandoFoto}
               />
+              {erroDescricao ? (
+                <Text style={{ color: colors.erro, marginTop: 4 }}>
+                  {erroDescricao}
+                </Text>
+              ) : null}
               <Text
                 style={[
                   styles.contadorCaracteres,
                   { color: colors.textoSecundario },
                 ]}
               >
-                {descricaoAtualizacao.length}/1000
+                {descricaoAtualizacao.trim().length} caracteres (mínimo 10)
               </Text>
               {/* FOTO OPCIONAL */}
               <Text
@@ -940,7 +1107,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   (opcional)
                 </Text>
               </Text>
-              {imagemAtualizacao ? (
+              {imagemAtualizacao && (
                 <View style={styles.previewFotoContainer}>
                   <Image
                     source={{ uri: imagemAtualizacao }}
@@ -950,43 +1117,52 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   <TouchableOpacity
                     style={styles.removerFoto}
                     onPress={() => setImagemAtualizacao(null)}
-                    disabled={salvando}
+                    disabled={salvando || selecionandoFoto}
                   >
                     <Text style={styles.textoRemoverFoto}>Remover foto ×</Text>
                   </TouchableOpacity>
                 </View>
-              ) : (
-                <TouchableOpacity
-                  style={[
-                    styles.botaoSelecionarFoto,
-                    {
-                      backgroundColor: colors.secundarioFundo,
-                      borderColor: colors.borda,
-                    },
-                  ]}
-                  onPress={selecionarImagem}
-                  disabled={salvando}
-                  activeOpacity={0.7}
-                >
-                  <Text style={{ fontSize: 30 }}>📷</Text>
-                  <Text
-                    style={[
-                      styles.textoSelecionarFoto,
-                      { color: colors.textoPrincipal },
-                    ]}
-                  >
-                    Selecionar foto
-                  </Text>
-                  <Text
-                    style={[
-                      styles.ajudaFoto,
-                      { color: colors.textoSecundario },
-                    ]}
-                  >
-                    Adicione uma imagem da ação realizada.
-                  </Text>
-                </TouchableOpacity>
               )}
+              <TouchableOpacity
+                style={[
+                  styles.botaoSelecionarFoto,
+                  {
+                    backgroundColor: colors.secundarioFundo,
+                    borderColor: colors.borda,
+                  },
+                ]}
+                onPress={() => setEscolhendoOrigem(true)}
+                disabled={salvando || selecionandoFoto}
+                accessibilityRole="button"
+                activeOpacity={0.75}
+              >
+                {selecionandoFoto ? (
+                  <ActivityIndicator color={colors.primario} />
+                ) : (
+                  <Ionicons
+                    name="camera"
+                    size={28}
+                    color={colors.textoPrincipal}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.textoSelecionarFoto,
+                    { color: colors.textoPrincipal },
+                  ]}
+                >
+                  {selecionandoFoto
+                    ? "Abrindo imagem..."
+                    : imagemAtualizacao
+                      ? "Substituir foto"
+                      : "Selecionar foto"}
+                </Text>
+                <Text
+                  style={[styles.ajudaFoto, { color: colors.textoSecundario }]}
+                >
+                  Adicione uma imagem da ação realizada.
+                </Text>
+              </TouchableOpacity>
               {/* BOTÕES */}
               <TouchableOpacity
                 style={[
@@ -995,7 +1171,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   salvando && { opacity: 0.7 },
                 ]}
                 onPress={registrarAtualizacao}
-                disabled={salvando}
+                disabled={salvando || selecionandoFoto}
               >
                 {salvando ? (
                   <ActivityIndicator color={colors.textoPrimario} />
@@ -1013,7 +1189,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
               <TouchableOpacity
                 style={styles.botaoCancelar}
                 onPress={fecharModalAtualizacao}
-                disabled={salvando}
+                disabled={salvando || selecionandoFoto}
               >
                 <Text
                   style={[
@@ -1026,8 +1202,121 @@ export default function DetalhesOcorrenciaAdminScreen() {
               </TouchableOpacity>
             </ScrollView>
           </View>
+          {escolhendoOrigem && (
+            <View style={styles.origemOverlay}>
+              <View
+                accessibilityViewIsModal
+                style={[
+                  styles.origemCard,
+                  {
+                    backgroundColor: colors.superficie,
+                    borderColor: colors.borda,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.origemTitulo,
+                    { color: colors.textoPrincipal },
+                  ]}
+                >
+                  Selecionar foto
+                </Text>
+                <Text
+                  style={[
+                    styles.modalSubtitulo,
+                    { color: colors.textoSecundario, marginBottom: 12 },
+                  ]}
+                >
+                  Escolha de onde deseja adicionar a imagem.
+                </Text>
+                {(["camera", "galeria"] as const).map((origem) => (
+                  <TouchableOpacity
+                    key={origem}
+                    accessibilityRole="button"
+                    style={[
+                      styles.origemOpcao,
+                      {
+                        backgroundColor: colors.secundarioFundo,
+                        borderColor: colors.borda,
+                      },
+                    ]}
+                    onPress={() => void selecionarImagem(origem)}
+                  >
+                    <Ionicons
+                      name={
+                        origem === "camera"
+                          ? "camera-outline"
+                          : "images-outline"
+                      }
+                      size={24}
+                      color={colors.primario}
+                    />
+                    <Text
+                      style={[
+                        styles.origemTexto,
+                        { color: colors.textoPrincipal },
+                      ]}
+                    >
+                      {origem === "camera"
+                        ? "Tirar foto"
+                        : "Escolher da galeria"}
+                    </Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={18}
+                      color={colors.textoSecundario}
+                    />
+                  </TouchableOpacity>
+                ))}
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={styles.botaoCancelar}
+                  onPress={() => setEscolhendoOrigem(false)}
+                >
+                  <Text
+                    style={[
+                      styles.textoCancelar,
+                      { color: colors.textoSecundario },
+                    ]}
+                  >
+                    Cancelar
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
         </View>
       </Modal>
+      <ModalFeedback
+        visivel={feedback !== null}
+        tipo={feedback?.tipo ?? "erro"}
+        titulo={feedback?.titulo}
+        mensagem={feedback?.mensagem ?? ""}
+        destrutivo={
+          feedback?.tipo === "confirmacao" && novoStatus === "ARQUIVADO"
+        }
+        aoFechar={() => setFeedback(null)}
+        aoConfirmar={feedback?.aoConfirmar}
+      />
+      {!!mensagemRapida && (
+        <View
+          accessibilityLiveRegion="polite"
+          style={{
+            position: "absolute",
+            bottom: 72,
+            left: 16,
+            right: 16,
+            backgroundColor: "#166534",
+            padding: 14,
+            borderRadius: 10,
+          }}
+        >
+          <Text style={{ color: "#FFFFFF", fontSize: 14 }}>
+            {mensagemRapida}
+          </Text>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -1310,14 +1599,17 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   modalContainer: {
-    borderRadius: 16,
-    padding: 20,
+    borderRadius: 14,
+    padding: 16,
+    width: "100%",
+    maxWidth: 440,
+    alignSelf: "center",
     maxHeight: "90%",
   },
   modalCabecalho: {
     flexDirection: "row",
     alignItems: "flex-start",
-    marginBottom: 22,
+    marginBottom: 12,
   },
   modalTitulo: {
     fontSize: 20,
@@ -1349,12 +1641,37 @@ const styles = StyleSheet.create({
     fontSize: 10,
     marginTop: 5,
   },
+  origemOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+    zIndex: 10,
+  },
+  origemCard: {
+    width: "100%",
+    maxWidth: 380,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 18,
+  },
+  origemTitulo: { fontSize: 18, fontWeight: "bold" },
+  origemOpcao: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 9,
+    padding: 14,
+    marginBottom: 8,
+  },
+  origemTexto: { flex: 1, fontSize: 14, fontWeight: "600" },
   // FOTO DO MODAL
   botaoSelecionarFoto: {
     borderWidth: 1,
-    borderStyle: "dashed",
-    borderRadius: 10,
-    padding: 20,
+    borderRadius: 9,
+    padding: 16,
     alignItems: "center",
     marginTop: 5,
   },
