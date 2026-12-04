@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import React, { createContext, useContext, useEffect, useState } from "react";
 
 export const cores = {
   claro: {
@@ -8,7 +8,7 @@ export const cores = {
     textoPrincipal: "#000000",
     textoSecundario: "#4B5563",
     borda: "#DDDDDD",
-    
+
     // Padrão
     primario: "#00654D",
     textoPrimario: "#FFFFFF",
@@ -26,9 +26,9 @@ export const cores = {
     textoPrincipal: "#F3F4F6",
     textoSecundario: "#9CA3AF",
     borda: "#2D4A3A",
-    
+
     // Padrão
-    primario: "#00654D",
+    primario: "#087F5B",
     textoPrimario: "#FFFFFF",
 
     // Botões Dark Mode
@@ -37,7 +37,7 @@ export const cores = {
     erro: "#EF4444",
     secundarioFundo: "#374151",
     secundarioTexto: "#F3F4F6",
-  }
+  },
 };
 
 interface ThemeContextData {
@@ -62,7 +62,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const toggleTheme = async () => {
     const novoEstado = !isDarkMode;
     setIsDarkMode(novoEstado);
-    await AsyncStorage.setItem("@avisa_ai_dark_mode", JSON.stringify(novoEstado));
+    await AsyncStorage.setItem(
+      "@avisa_ai_dark_mode",
+      JSON.stringify(novoEstado),
+    );
   };
 
   const colors = isDarkMode ? cores.escuro : cores.claro;

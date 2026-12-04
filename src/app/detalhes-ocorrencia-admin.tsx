@@ -388,18 +388,17 @@ export default function DetalhesOcorrenciaAdminScreen() {
 
   const registrarAtualizacao = () => {
     if (ocupada.current || feedback || selecionandoFotoRef.current) return;
+
     const descricaoErro =
       descricaoAtualizacao.trim().length < 10
         ? "A descrição da atualização deve ter no mínimo 10 caracteres."
         : "";
-    const statusErro =
-      normalizarStatus(ocorrencia?.statusOcorrencia || "PENDENTE") ===
-      novoStatus
-        ? "Selecione um status diferente do atual."
-        : "";
+
     setErroDescricao(descricaoErro);
-    setErroStatus(statusErro);
-    if (descricaoErro || statusErro) return;
+    setErroStatus("");
+
+    if (descricaoErro) return;
+
     if (novoStatus === "ARQUIVADO" || novoStatus === "CONCLUIDO") {
       setFeedback({
         tipo: "confirmacao",
@@ -414,8 +413,10 @@ export default function DetalhesOcorrenciaAdminScreen() {
           void salvarAtualizacao();
         },
       });
+
       return;
     }
+
     void salvarAtualizacao();
   };
   // =================================================
