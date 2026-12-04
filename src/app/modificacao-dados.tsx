@@ -1,5 +1,6 @@
-import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -39,6 +40,22 @@ export default function ModificacaoDadosScreen() {
   const [confirmarSenha, setConfirmarSenha] = useState("");
 
   const [editarSenha, setEditarSenha] = useState(false);
+  const [exibirCpf, setExibirCpf] = useState(false);
+  const [exibirSenhaAtual, setExibirSenhaAtual] = useState(false);
+  const [exibirNovaSenha, setExibirNovaSenha] = useState(false);
+  const [exibirConfirmarSenha, setExibirConfirmarSenha] = useState(false);
+
+  // Oculta os dados novamente quando a tela perde o foco.
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        setExibirCpf(false);
+        setExibirSenhaAtual(false);
+        setExibirNovaSenha(false);
+        setExibirConfirmarSenha(false);
+      };
+    }, []),
+  );
 
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -129,6 +146,15 @@ export default function ModificacaoDadosScreen() {
 
   const bloqueado = salvando || !!feedback || !!mensagemRapida;
 
+  const cpfLimpo = cpf.replace(/\D/g, "");
+  const cpfCompleto = cpfLimpo.length === 11;
+  const cpfFormatado = cpfCompleto
+    ? cpfLimpo.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4")
+    : cpf;
+  const cpfOculto = cpfCompleto
+    ? cpfLimpo.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "***.$2.$3-**")
+    : cpf ? "***.***.***-**" : "";
+
   function fecharFeedback() {
     const atual = feedback;
     setFeedback(null);
@@ -158,11 +184,16 @@ export default function ModificacaoDadosScreen() {
         telefone,
         senhaAtual,
         ...(editarSenha ? { novaSenha } : {}),
+        ...(editarSenha ? { confirmarNovaSenha: confirmarSenha } : {}),
       });
       setSenhaAtual("");
       setNovaSenha("");
       setConfirmarSenha("");
       setEditarSenha(false);
+      setExibirCpf(false);
+      setExibirSenhaAtual(false);
+      setExibirNovaSenha(false);
+      setExibirConfirmarSenha(false);
       if (emailFoiAlterado) {
         setFeedback({
           tipo: "sucesso",
@@ -260,21 +291,35 @@ export default function ModificacaoDadosScreen() {
                 CPF (Não pode ser alterado):
               </Text>
 
-              <TextInput
+              <View
                 style={[
-                  styles.input,
+                  styles.containerComOlho,
                   {
                     backgroundColor: colors.secundarioFundo,
-                    color: colors.textoSecundario,
                     borderColor: colors.borda,
                   },
                 ]}
-                value={cpf.replace(
-                  /^([0-9]{3})\.?([0-9]{3})\.?([0-9]{3})-?([0-9]{2})$/,
-                  "***.$2.$3-**",
-                )}
-                editable={false}
-              />
+              >
+                <TextInput
+                  style={[styles.entradaComOlho, { color: colors.textoSecundario }]}
+                  value={exibirCpf ? cpfFormatado : cpfOculto}
+                  editable={false}
+                  accessibilityLabel="CPF cadastrado"
+                />
+                <TouchableOpacity
+                  style={styles.botaoOlho}
+                  onPress={() => setExibirCpf((anterior) => !anterior)}
+                  disabled={bloqueado || !cpfCompleto}
+                  accessibilityRole="button"
+                  accessibilityLabel={exibirCpf ? "Ocultar CPF" : "Mostrar CPF"}
+                >
+                  <Ionicons
+                    name={exibirCpf ? "eye-off-outline" : "eye-outline"}
+                    size={22}
+                    color={colors.textoSecundario}
+                  />
+                </TouchableOpacity>
+              </View>
 
               <Text style={[styles.label, { color: colors.textoPrincipal }]}>
                 Nome:
@@ -372,6 +417,8 @@ export default function ModificacaoDadosScreen() {
                   setEditarSenha(!editarSenha);
                   setNovaSenha("");
                   setConfirmarSenha("");
+                  setExibirNovaSenha(false);
+                  setExibirConfirmarSenha(false);
                 }}
               >
                 <Text style={{ color: colors.primario, fontWeight: "bold" }}>
@@ -387,27 +434,43 @@ export default function ModificacaoDadosScreen() {
                     Nova senha:
                   </Text>
 
-                  <TextInput
+                  <View
                     style={[
-                      styles.input,
+                      styles.containerComOlho,
                       {
                         backgroundColor: colors.superficie,
-                        color: colors.textoPrincipal,
-                        borderColor: erros.novaSenha
-                          ? colors.erro
-                          : colors.borda,
+                        borderColor: erros.novaSenha ? colors.erro : colors.borda,
                       },
                     ]}
-                    value={novaSenha}
-                    onChangeText={(texto) => {
-                      setNovaSenha(texto);
-                      limparErro("novaSenha");
-                    }}
-                    editable={!bloqueado}
-                    secureTextEntry
-                    placeholder="Digite sua nova senha"
-                    placeholderTextColor={colors.textoSecundario}
-                  />
+                  >
+                    <TextInput
+                      style={[styles.entradaComOlho, { color: colors.textoPrincipal }]}
+                      value={novaSenha}
+                      onChangeText={(texto) => {
+                        setNovaSenha(texto);
+                        limparErro("novaSenha");
+                      }}
+                      editable={!bloqueado}
+                      secureTextEntry={!exibirNovaSenha}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      placeholder="Digite sua nova senha"
+                      placeholderTextColor={colors.textoSecundario}
+                    />
+                    <TouchableOpacity
+                      style={styles.botaoOlho}
+                      onPress={() => setExibirNovaSenha((anterior) => !anterior)}
+                      disabled={bloqueado}
+                      accessibilityRole="button"
+                      accessibilityLabel={exibirNovaSenha ? "Ocultar nova senha" : "Mostrar nova senha"}
+                    >
+                      <Ionicons
+                        name={exibirNovaSenha ? "eye-off-outline" : "eye-outline"}
+                        size={22}
+                        color={colors.textoSecundario}
+                      />
+                    </TouchableOpacity>
+                  </View>
                   {!!erros.novaSenha && (
                     <Text style={[styles.textoErro, { color: colors.erro }]}>
                       {erros.novaSenha}
@@ -420,27 +483,43 @@ export default function ModificacaoDadosScreen() {
                     Confirmar nova senha:
                   </Text>
 
-                  <TextInput
+                  <View
                     style={[
-                      styles.input,
+                      styles.containerComOlho,
                       {
                         backgroundColor: colors.superficie,
-                        color: colors.textoPrincipal,
-                        borderColor: erros.confirmarSenha
-                          ? colors.erro
-                          : colors.borda,
+                        borderColor: erros.confirmarSenha ? colors.erro : colors.borda,
                       },
                     ]}
-                    value={confirmarSenha}
-                    onChangeText={(texto) => {
-                      setConfirmarSenha(texto);
-                      limparErro("confirmarSenha");
-                    }}
-                    editable={!bloqueado}
-                    secureTextEntry
-                    placeholder="Confirme sua nova senha"
-                    placeholderTextColor={colors.textoSecundario}
-                  />
+                  >
+                    <TextInput
+                      style={[styles.entradaComOlho, { color: colors.textoPrincipal }]}
+                      value={confirmarSenha}
+                      onChangeText={(texto) => {
+                        setConfirmarSenha(texto);
+                        limparErro("confirmarSenha");
+                      }}
+                      editable={!bloqueado}
+                      secureTextEntry={!exibirConfirmarSenha}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      placeholder="Confirme sua nova senha"
+                      placeholderTextColor={colors.textoSecundario}
+                    />
+                    <TouchableOpacity
+                      style={styles.botaoOlho}
+                      onPress={() => setExibirConfirmarSenha((anterior) => !anterior)}
+                      disabled={bloqueado}
+                      accessibilityRole="button"
+                      accessibilityLabel={exibirConfirmarSenha ? "Ocultar confirmação da nova senha" : "Mostrar confirmação da nova senha"}
+                    >
+                      <Ionicons
+                        name={exibirConfirmarSenha ? "eye-off-outline" : "eye-outline"}
+                        size={22}
+                        color={colors.textoSecundario}
+                      />
+                    </TouchableOpacity>
+                  </View>
                   {!!erros.confirmarSenha && (
                     <Text style={[styles.textoErro, { color: colors.erro }]}>
                       {erros.confirmarSenha}
@@ -453,25 +532,43 @@ export default function ModificacaoDadosScreen() {
                 Senha atual:
               </Text>
 
-              <TextInput
+              <View
                 style={[
-                  styles.input,
+                  styles.containerComOlho,
                   {
                     backgroundColor: colors.superficie,
-                    color: colors.textoPrincipal,
                     borderColor: erros.senhaAtual ? colors.erro : colors.borda,
                   },
                 ]}
-                value={senhaAtual}
-                onChangeText={(texto) => {
-                  setSenhaAtual(texto);
-                  limparErro("senhaAtual");
-                }}
-                editable={!bloqueado}
-                secureTextEntry
-                placeholder="Digite sua senha atual"
-                placeholderTextColor={colors.textoSecundario}
-              />
+              >
+                <TextInput
+                  style={[styles.entradaComOlho, { color: colors.textoPrincipal }]}
+                  value={senhaAtual}
+                  onChangeText={(texto) => {
+                    setSenhaAtual(texto);
+                    limparErro("senhaAtual");
+                  }}
+                  editable={!bloqueado}
+                  secureTextEntry={!exibirSenhaAtual}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder="Digite sua senha atual"
+                  placeholderTextColor={colors.textoSecundario}
+                />
+                <TouchableOpacity
+                  style={styles.botaoOlho}
+                  onPress={() => setExibirSenhaAtual((anterior) => !anterior)}
+                  disabled={bloqueado}
+                  accessibilityRole="button"
+                  accessibilityLabel={exibirSenhaAtual ? "Ocultar senha atual" : "Mostrar senha atual"}
+                >
+                  <Ionicons
+                    name={exibirSenhaAtual ? "eye-off-outline" : "eye-outline"}
+                    size={22}
+                    color={colors.textoSecundario}
+                  />
+                </TouchableOpacity>
+              </View>
               {!!erros.senhaAtual && (
                 <Text style={[styles.textoErro, { color: colors.erro }]}>
                   {erros.senhaAtual}
@@ -545,6 +642,27 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginBottom: 14,
     fontSize: 14,
+  },
+  containerComOlho: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 8,
+    marginBottom: 14,
+  },
+  entradaComOlho: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  botaoOlho: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 10,
   },
   textoErro: { fontSize: 12, lineHeight: 18, marginTop: -9, marginBottom: 12 },
   snackbar: { padding: 12, borderRadius: 8, marginTop: 12 },

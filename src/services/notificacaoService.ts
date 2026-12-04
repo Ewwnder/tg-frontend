@@ -1,7 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { API_URL, apiFetch, tratarErroApi } from "./api";
-import { getMessaging, getToken, onTokenRefresh } from "@react-native-firebase/messaging";
-import { Platform, PermissionsAndroid } from "react-native";
+import { apiFetch, tratarErroApi } from "./api";
+
+import {
+  getMessaging,
+  getToken,
+  onTokenRefresh,
+} from "@react-native-firebase/messaging";
+
+import { PermissionsAndroid, Platform } from "react-native";
 
 export interface NotificacaoResponse {
   id: string;
@@ -12,51 +18,49 @@ export interface NotificacaoResponse {
   dataNotificacao: string;
 }
 
-export async function listarNotificacoes(): Promise<NotificacaoResponse[]> {
-  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
+// ======================================================
+// LISTAR NOTIFICAÇÕES
+// ======================================================
 
-  const response = await fetch(`${API_URL}/notificacoes`, {
+export async function listarNotificacoes(): Promise<NotificacaoResponse[]> {
+  const response = await apiFetch("/notificacoes", {
     method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
   });
 
-  if (!response.ok) {
-    const erroTexto = await response.text();
-    throw new Error(erroTexto || "Erro ao listar notificações.");
-  }
-
   const data = await response.json();
+
   return data.content || data;
 }
 
-export async function marcarNotificacaoComoLida(id: string): Promise<void> {
-  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
+// ======================================================
+// MARCAR NOTIFICAÇÃO COMO LIDA
+// ======================================================
 
-  const response = await fetch(`${API_URL}/notificacoes/${id}`, {
+export async function marcarNotificacaoComoLida(
+  id: string,
+): Promise<void> {
+  await apiFetch(`/notificacoes/${id}`, {
     method: "PUT",
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
   });
-
-  if (!response.ok) {
-    const erroTexto = await response.text();
-    throw new Error(erroTexto || "Erro ao marcar notificação como lida.");
-  }
 }
-
 
 // ======================================================
 // ENVIAR TOKEN FCM AO BACK-END
 // ======================================================
 
-async function sendTokenToBackEnd(fcmToken: string): Promise<void> {
-  const token = await AsyncStorage.getItem("@avisa_ai_access_token");
+async function sendTokenToBackEnd(
+  fcmToken: string,
+): Promise<void> {
+  const refreshToken = await AsyncStorage.getItem(
+    "@avisa_ai_refresh_token",
+  );
 
-  if (!token) return;
+  const accessToken = await AsyncStorage.getItem(
+    "@avisa_ai_access_token",
+  );
+
+  // Não envia o token FCM se não existir uma sessão armazenada.
+  if (!accessToken && !refreshToken) return;
 
   await apiFetch("/usuario/fcm-token", {
     method: "POST",
@@ -106,7 +110,9 @@ export function observarAtualizacaoToken() {
     } catch (error: unknown) {
       const { status, message } = tratarErroApi(error);
 
-      console.error(`Erro ao atualizar token FCM [${status}]: ${message}`);
+      console.error(
+        `Erro ao atualizar token FCM [${status}]: ${message}`,
+      );
     }
   });
 }

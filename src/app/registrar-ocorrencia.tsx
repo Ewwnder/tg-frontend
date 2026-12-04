@@ -1,6 +1,7 @@
 import HeaderComLogout from "@/components/HeaderComLogout";
 import ModalFeedback, { type TipoFeedback } from "@/components/ModalFeedback";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
@@ -22,6 +23,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../context/ThemeContext";
 import { apiFetch, tratarErroApi } from "../services/api";
 import { listarCategorias } from "../services/categoriaService";
+import { buscarEnderecoPorCoordenadas } from "../services/enderecoService";
 import {
   buscarSugestoesOcorrenciasProximas,
   cadastrarOcorrencia,
@@ -101,6 +103,7 @@ export default function RegistrarOcorrenciaScreen() {
   const [selecionandoFoto, setSelecionandoFoto] = useState(false);
   const [validar, setValidar] = useState(false);
   const envio = useRef(false);
+  const abrindoDetalhes = useRef(false);
   const operacaoLocal = useRef(false);
   const versaoEndereco = useRef(0);
   const fotoEmAndamento = useRef(false);
@@ -166,6 +169,32 @@ export default function RegistrarOcorrenciaScreen() {
     };
   }, [categoriaSelecionadaId, latitude, longitude, coordenadasValidas]);
 
+  const abrirDetalhesOcorrencia = async (id: string) => {
+    if (!id || abrindoDetalhes.current || envio.current) return;
+
+    abrindoDetalhes.current = true;
+
+    try {
+      const storedRole = await AsyncStorage.getItem("@avisa_ai_role");
+
+      if (storedRole === "ADMIN") {
+        router.push({
+          pathname: "/detalhes-ocorrencia-admin" as any,
+          params: { id },
+        });
+      } else {
+        router.push({
+          pathname: "/detalhes-ocorrencia" as any,
+          params: { id },
+        });
+      }
+    } catch (error: unknown) {
+      avisar(tratarErroApi(error).message);
+    } finally {
+      abrindoDetalhes.current = false;
+    }
+  };
+
   const carregarCategorias = async () => {
     setCarregandoCategorias(true);
     setErroCategorias("");
@@ -183,17 +212,22 @@ export default function RegistrarOcorrenciaScreen() {
     lat: number,
     lon: number,
     centralizarMapa = true,
+    enderecoInicial?: Partial<DetalhesEndereco>,
   ) => {
     if (envio.current) return;
     const versao = ++versaoEndereco.current;
+
     setLatitude(String(lat));
     setLongitude(String(lon));
-    setLogradouro("");
-    setBairro("");
-    setCidade("");
-    setEstado("");
+
+    // Preserva os dados do endereço selecionado, quando existirem.
+    setLogradouro(enderecoInicial?.logradouro?.trim() || "");
+    setBairro(enderecoInicial?.bairro?.trim() || "");
+    setCidade(enderecoInicial?.cidade?.trim() || "");
+    setEstado(enderecoInicial?.estado?.trim() || "");
     setErroEndereco("");
     setConsultandoEndereco(true);
+
     if (centralizarMapa) {
       const regiao = {
         latitude: lat,
@@ -204,47 +238,50 @@ export default function RegistrarOcorrenciaScreen() {
       setRegiaoMapa(regiao);
       mapaRef.current?.animateToRegion(regiao, 450);
     }
+
+    // Mostra o mapa assim que as coordenadas estão disponíveis.
+    setLocalizacaoInicial(false);
+
     try {
-      const permissao = await Location.requestForegroundPermissionsAsync();
-      if (!permissao.granted)
-        throw new Error(
-          "Permissão de localização necessária para consultar o endereço.",
-        );
-      const [endereco] = await Location.reverseGeocodeAsync({
-        latitude: lat,
-        longitude: lon,
-      });
+      // O service tenta a geocodificação nativa e usa o Geoapify
+      // via back-end para complementar os campos faltantes.
+      const endereco = await buscarEnderecoPorCoordenadas(
+        lat,
+        lon,
+        enderecoInicial,
+      );
+
+      // Não permite que uma resposta antiga sobrescreva a mais recente.
       if (versao !== versaoEndereco.current) return;
-      if (!endereco) throw new Error("Endereço não encontrado.");
-      const logradouroEncontrado = endereco.street?.trim() || "";
-      const bairroEncontrado = endereco.district?.trim() || "";
-      const cidadeEncontrada =
-        endereco.city?.trim() || endereco.subregion?.trim() || "";
-      const estadoEncontrado = endereco.region?.trim() || "";
+
+      const logradouroEncontrado = endereco.logradouro?.trim() || "";
+      const bairroEncontrado = endereco.bairro?.trim() || "";
+      const cidadeEncontrada = endereco.cidade?.trim() || "";
+      const estadoEncontrado = endereco.estado?.trim() || "";
 
       setLogradouro(logradouroEncontrado);
       setBairro(bairroEncontrado);
       setCidade(cidadeEncontrada);
       setEstado(estadoEncontrado);
-      if (
-        !logradouroEncontrado ||
-        !bairroEncontrado ||
-        !cidadeEncontrada ||
-        !estadoEncontrado
-      ) {
-        setErroEndereco("Confira e complete os dados do endereço.");
-      }
+
+      setErroEndereco(
+        !logradouroEncontrado || !bairroEncontrado ||
+        !cidadeEncontrada || !estadoEncontrado
+          ? "Confira e complete os dados do endereço."
+          : "",
+      );
     } catch (error: unknown) {
-      if (versao === versaoEndereco.current)
+      if (versao === versaoEndereco.current) {
         setErroEndereco(
-          "Não foi possível identificar o endereço. Preencha os campos manualmente.",
+          "Não foi possível identificar o endereço. Confira e complete os campos manualmente.",
         );
+      }
     } finally {
       if (versao === versaoEndereco.current) setConsultandoEndereco(false);
     }
   };
 
-  const obterLocalizacaoAtual = async () => {
+  const obterLocalizacaoAtual = async (usarCache = false) => {
     if (operacaoLocal.current || envio.current) return;
     operacaoLocal.current = true;
     setObtendoLocalizacao(true);
@@ -257,9 +294,22 @@ export default function RegistrarOcorrenciaScreen() {
         );
         return;
       }
-      const localizacao = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
+
+      // Na abertura, aceita somente uma localização recente e precisa.
+      // O botão de localização atual sempre solicita uma nova leitura.
+      const localizacaoEmCache = usarCache
+        ? await Location.getLastKnownPositionAsync({
+            maxAge: 15000,
+            requiredAccuracy: 20,
+          }).catch(() => null)
+        : null;
+
+      const localizacao =
+        localizacaoEmCache ??
+        (await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.High,
+        }));
+
       await atualizarCoordenadasEBuscaReversa(
         localizacao.coords.latitude,
         localizacao.coords.longitude,
@@ -272,10 +322,10 @@ export default function RegistrarOcorrenciaScreen() {
     }
   };
 
-  // Solicita a localização real assim que a tela é aberta.
+  // Na abertura, reutiliza a última localização quando ela for adequada.
   useEffect(() => {
     if (operacaoLocal.current) return;
-    void obterLocalizacaoAtual().finally(() => setLocalizacaoInicial(false));
+    void obterLocalizacaoAtual(true).finally(() => setLocalizacaoInicial(false));
     // Executar apenas na montagem, sem sobrescrever ajustes manuais posteriores.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -351,46 +401,24 @@ export default function RegistrarOcorrenciaScreen() {
         body: JSON.stringify({ placeId: sugestao.placeId, sessao }),
       });
       const dados: DetalhesEndereco = await resposta.json();
-      if (!Number.isFinite(dados.latitude) || !Number.isFinite(dados.longitude))
+      if (
+        !Number.isFinite(dados.latitude) ||
+        !Number.isFinite(dados.longitude) ||
+        Math.abs(dados.latitude) > 90 ||
+        Math.abs(dados.longitude) > 180
+      ) {
         throw new Error("Endereço sem coordenadas válidas.");
-      // Se o Geoapify não identificar a cidade, tenta a geocodificação
-      // reversa das mesmas coordenadas, sem apagar os outros dados.
-      let cidadeEncontrada = dados.cidade?.trim() || "";
-      if (!cidadeEncontrada) {
-        try {
-          const permissao = await Location.getForegroundPermissionsAsync();
-          if (permissao.granted) {
-            const [endereco] = await Location.reverseGeocodeAsync({
-              latitude: dados.latitude,
-              longitude: dados.longitude,
-            });
-            cidadeEncontrada =
-              endereco?.city?.trim() || endereco?.subregion?.trim() || "";
-          }
-        } catch {
-          // Mantém o campo editável para preenchimento manual.
-        }
       }
-      versaoEndereco.current++;
+
       setBuscaRua(sugestao.texto);
-      setLatitude(String(dados.latitude));
-      setLongitude(String(dados.longitude));
-      setLogradouro(dados.logradouro || "");
-      setBairro(dados.bairro || "");
-      setCidade(cidadeEncontrada);
-      setEstado(dados.estado || "");
-      const regiao = {
-        latitude: dados.latitude,
-        longitude: dados.longitude,
-        latitudeDelta: 0.008,
-        longitudeDelta: 0.008,
-      };
-      setRegiaoMapa(regiao);
-      mapaRef.current?.animateToRegion(regiao, 450);
-      setErroEndereco(
-        !dados.logradouro || !dados.bairro || !cidadeEncontrada || !dados.estado
-          ? "Confira e complete os dados do endereço."
-          : "",
+
+      // Mantém os dados do endereço escolhido e complementa TODOS
+      // os campos ausentes através do mesmo service de geocodificação.
+      await atualizarCoordenadasEBuscaReversa(
+        dados.latitude,
+        dados.longitude,
+        true,
+        dados,
       );
     } catch (error: unknown) {
       avisar(
@@ -848,6 +876,16 @@ export default function RegistrarOcorrenciaScreen() {
 
         {consultandoEndereco && <ActivityIndicator color={colors.primario} />}
         {!!erroEndereco && erroCampo(erroEndereco)}
+        <Text
+          style={{
+            textAlign: "right",
+            fontSize: 11,
+            color: colors.textoSecundario,
+            marginBottom: 8,
+          }}
+        >
+          Endereços: Geoapify • © OpenStreetMap contributors
+        </Text>
         {!!erroSugestoes &&
           erroCampo(
             "Não foi possível verificar ocorrências próximas: " + erroSugestoes,
@@ -886,12 +924,9 @@ export default function RegistrarOcorrenciaScreen() {
                     styles.itemSugestao,
                     { borderBottomColor: colors.borda },
                   ]}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/detalhes-ocorrencia" as any,
-                      params: { id: sug.id },
-                    })
-                  }
+                  onPress={() => {
+                    void abrirDetalhesOcorrencia(sug.id);
+                  }}
                 >
                   <Text
                     style={[

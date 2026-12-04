@@ -25,6 +25,7 @@ import {
   pedirPermissaoParaNotificar,
 } from "../services/notificacaoService";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { buscarOcorrenciasProximas } from "../services/ocorrenciaService";
 
 type OcorrenciaProxima = Awaited<
@@ -34,9 +35,10 @@ type OcorrenciaProxima = Awaited<
 export default function TelaGeralScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-
   const mapaRef = useRef<MapView>(null);
   const versaoCarga = useRef(0);
+  const versaoFoco = useRef(0);
+  const abrindoDetalhes = useRef(false);
 
   const [regiaoAtual, setRegiaoAtual] = useState<Region | null>(null);
 
@@ -91,9 +93,20 @@ export default function TelaGeralScreen() {
         return;
       }
 
-      const loc = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
+      // Reutiliza uma localização recente ao retornar à tela.
+      const localizacaoEmCache =
+        await Location.getLastKnownPositionAsync({
+          maxAge: 60000,
+          requiredAccuracy: 100,
+        }).catch(() => null);
+
+      if (versao !== versaoCarga.current) return;
+
+      const loc =
+        localizacaoEmCache ??
+        (await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        }));
 
       if (versao !== versaoCarga.current) return;
 
@@ -138,6 +151,7 @@ export default function TelaGeralScreen() {
 
       return () => {
         versaoCarga.current++;
+        versaoFoco.current++;
       };
     }, [carregarMapaEOcorrenciasProximas]),
   );
@@ -200,6 +214,43 @@ export default function TelaGeralScreen() {
       lon >= -180 &&
       lon <= 180
     );
+  };
+
+  // Lê a role no momento de abrir os detalhes, sem usar await
+  // diretamente no corpo do componente.
+  const abrirDetalhesOcorrencia = async (id?: string) => {
+    if (!id || abrindoDetalhes.current) return;
+
+    abrindoDetalhes.current = true;
+    const versao = versaoFoco.current;
+
+    try {
+      const storedRole = await AsyncStorage.getItem("@avisa_ai_role");
+
+      if (versao !== versaoFoco.current) return;
+
+      if (storedRole === "ADMIN") {
+        router.push({
+          pathname: "/detalhes-ocorrencia-admin" as any,
+          params: { id },
+        });
+      } else {
+        router.push({
+          pathname: "/detalhes-ocorrencia" as any,
+          params: { id },
+        });
+      }
+    } catch (error: unknown) {
+      if (versao !== versaoFoco.current) return;
+
+      setFeedback({
+        tipo: "erro",
+        titulo: "Não foi possível abrir a ocorrência",
+        mensagem: tratarErroApi(error).message,
+      });
+    } finally {
+      abrindoDetalhes.current = false;
+    }
   };
 
   const abrirRegistro = () => {
@@ -270,12 +321,7 @@ export default function TelaGeralScreen() {
                     item.statusOcorrencia,
                   )}`}
                   onCalloutPress={() => {
-                    if (!item.codigoString) return;
-
-                    router.push({
-                      pathname: "/detalhes-ocorrencia" as any,
-                      params: { id: item.codigoString },
-                    });
+                    void abrirDetalhesOcorrencia(item.codigoString);
                   }}
                 />
               );

@@ -333,6 +333,8 @@ async function executarRequisicao(
 
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
+  } else {
+    headers.delete("Authorization");
   }
 
   if (!headers.has("Accept")) {
@@ -356,22 +358,19 @@ async function executarRequisicao(
 // =====================================================
 // API FETCH
 // =====================================================
-
 export async function apiFetch(
   path: string,
   init: RequestInit = {},
-  retryOnUnauthorized = true,
+  requerAutenticacao = true,
 ): Promise<Response> {
   try {
-    // Para requisições autenticadas, verifica o token
-    // antes de enviá-las ao servidor.
-    let token = retryOnUnauthorized
+    // Rotas públicas nunca enviam access token.
+    let token = requerAutenticacao
       ? await obterAccessTokenValido()
-      : await AsyncStorage.getItem(ACCESS_TOKEN_KEY);
+      : null;
 
-    // Se a requisição exige autenticação e não foi
-    // possível obter um token, informa sessão expirada.
-    if (retryOnUnauthorized && !token) {
+    // Verifica a sessão somente em rotas protegidas.
+    if (requerAutenticacao && !token) {
       throw {
         status: 401,
         message: "Sua sessão expirou. Realize o login novamente.",
@@ -380,17 +379,15 @@ export async function apiFetch(
 
     let response = await executarRequisicao(path, init, token);
 
-    // Caso o servidor rejeite o token, tenta renovar
-    // e executar novamente a requisição original.
-    if (
-      retryOnUnauthorized &&
-      (response.status === 401 || response.status === 403)
-    ) {
-      console.log(`[AUTH] Requisição recusada: HTTP ${response.status}`);
+    // Tenta renovar somente em rotas autenticadas
+    // que retornarem HTTP 401.
+    if (requerAutenticacao && response.status === 401) {
+      console.log("[AUTH] Requisição recusada: HTTP 401");
 
-      const tokenArmazenado = await AsyncStorage.getItem(ACCESS_TOKEN_KEY);
+      const tokenArmazenado =
+        await AsyncStorage.getItem(ACCESS_TOKEN_KEY);
 
-      // Outra requisição pode já ter renovado o token.
+      // Verifica se outra requisição já renovou o token.
       if (
         tokenArmazenado &&
         tokenArmazenado !== token &&
@@ -410,7 +407,6 @@ export async function apiFetch(
 
       console.log("[AUTH] Repetindo requisição com o token atualizado.");
 
-      // Repete somente uma vez, evitando loops infinitos.
       response = await executarRequisicao(path, init, token);
     }
 
