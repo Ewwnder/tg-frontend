@@ -14,6 +14,7 @@ export interface UsuarioAtualizarRequest {
   telefone: string;
   senhaAtual: string;
   novaSenha?: string;
+  confirmarNovaSenha?: string;
 }
 
 // ======================================================
@@ -113,7 +114,6 @@ export async function buscarDadosPerfil(): Promise<UsuarioPerfilResponse> {
 // ======================================================
 // ATUALIZAR USUÁRIO
 // ======================================================
-
 export async function atualizarUsuario(
   id: string,
   dados: UsuarioAtualizarRequest,
@@ -123,7 +123,12 @@ export async function atualizarUsuario(
     email: dados.email.trim().toLowerCase(),
     telefone: dados.telefone.replace(/\D/g, ""),
     senhaAtual: dados.senhaAtual,
+
     ...(dados.novaSenha ? { novaSenha: dados.novaSenha } : {}),
+
+    ...(dados.confirmarNovaSenha
+      ? { confirmarNovaSenha: dados.confirmarNovaSenha }
+      : {}),
   };
 
   await apiFetch(`/usuario/${id}`, {

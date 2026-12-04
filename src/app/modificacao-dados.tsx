@@ -132,10 +132,14 @@ export default function ModificacaoDadosScreen() {
   function fecharFeedback() {
     const atual = feedback;
     setFeedback(null);
+
     if (atual?.tipo === "sucesso" && atual.emailNovo) {
-      router.push({
+      router.replace({
         pathname: "/verificacao",
-        params: { email: atual.emailNovo, origem: "atualizacao" },
+        params: {
+          email: atual.emailNovo,
+          origem: "atualizacao",
+        },
       });
     }
   }

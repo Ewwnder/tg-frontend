@@ -31,17 +31,17 @@ import {
 // TIPOS E DTOs DO BACK-END
 // =====================================================
 type StatusOcorrencia = "PENDENTE" | "EM_ANDAMENTO" | "CONCLUIDO" | "ARQUIVADO";
-type GrauCriticidade = "BAIXO" | "MEDIO" | "ALTO" | "URGENTE";
+type GrauCriticidade = "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
 const normalizarCriticidade = (valor?: string): GrauCriticidade => {
-  const normalizado = (valor || "MEDIO")
+  const normalizado = (valor || "MEDIA")
     .trim()
     .toUpperCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
-  if (["BAIXO", "MEDIO", "ALTO", "URGENTE"].includes(normalizado)) {
+  if (["BAIXA", "MEDIA", "ALTA", "URGENTE"].includes(normalizado)) {
     return normalizado as GrauCriticidade;
   }
-  return "MEDIO";
+  return "MEDIA";
 };
 interface HistoricoAtualizacaoResponse {
   status: StatusOcorrencia;
@@ -96,7 +96,7 @@ export default function DetalhesOcorrenciaAdminScreen() {
     useState<OcorrenciaCompletaResponse | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [grauCriticidade, setGrauCriticidade] =
-    useState<GrauCriticidade>("BAIXO");
+    useState<GrauCriticidade>("BAIXA");
   // Histórico
   const [historico, setHistorico] = useState<HistoricoItem[]>([]);
   const [historicoAberto, setHistoricoAberto] = useState(false);
@@ -518,18 +518,18 @@ export default function DetalhesOcorrenciaAdminScreen() {
                   dropdownIconColor={colors.textoPrincipal}
                 >
                   <Picker.Item
-                    label="Baixo"
-                    value="BAIXO"
+                    label="Baixa"
+                    value="BAIXA"
                     color={colors.textoPrincipal}
                   />
                   <Picker.Item
-                    label="Médio"
-                    value="MEDIO"
+                    label="Média"
+                    value="MEDIA"
                     color={colors.textoPrincipal}
                   />
                   <Picker.Item
-                    label="Alto"
-                    value="ALTO"
+                    label="Alta"
+                    value="ALTA"
                     color={colors.textoPrincipal}
                   />
                   <Picker.Item

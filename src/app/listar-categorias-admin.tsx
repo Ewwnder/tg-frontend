@@ -1,11 +1,14 @@
 import HeaderComLogout from "@/components/HeaderComLogout";
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -14,7 +17,7 @@ import { useTheme } from "../context/ThemeContext";
 import { tratarErroApi } from "../services/api";
 import {
   CategoriaListagemResponse,
-  listarCategorias,
+  buscarCategoriasAdmin,
 } from "../services/categoriaService";
 
 export default function CategoriasScreen() {
@@ -26,25 +29,59 @@ export default function CategoriasScreen() {
   const [carregando, setCarregando] = useState(true);
   const [erroCarga, setErroCarga] = useState("");
 
-  const carregarCategorias = useCallback(async () => {
+  const [busca, setBusca] = useState("");
+  const [cadastradasPorMim, setCadastradasPorMim] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+  const versaoCarga = useRef(0);
+  const ultimaBusca = useRef<string | null>(null);
+
+  const alterarBusca = (texto: string) => {
+    versaoCarga.current++;
     setCarregando(true);
     setErroCarga("");
+    setBusca(texto);
+  };
 
-    try {
-      const dados = await listarCategorias();
-      setCategorias(dados);
-    } catch (error: unknown) {
-      const { message } = tratarErroApi(error);
-      setErroCarga(message);
-    } finally {
-      setCarregando(false);
-    }
-  }, []);
+  const alterarFiltro = (valor: boolean) => {
+    versaoCarga.current++;
+    setCarregando(true);
+    setErroCarga("");
+    setCadastradasPorMim(valor);
+  };
+
+  const carregarCategorias = () => setTentativa((valor) => valor + 1);
 
   useFocusEffect(
     useCallback(() => {
-      carregarCategorias();
-    }, [carregarCategorias]),
+      const versao = ++versaoCarga.current;
+      const mudouBusca =
+        ultimaBusca.current !== null && ultimaBusca.current !== busca;
+      ultimaBusca.current = busca;
+      setCarregando(true);
+      setErroCarga("");
+
+      const timer = setTimeout(
+        async () => {
+          try {
+            const dados = await buscarCategoriasAdmin(busca, cadastradasPorMim);
+            if (versao === versaoCarga.current) setCategorias(dados);
+          } catch (error: unknown) {
+            if (versao === versaoCarga.current) {
+              setCategorias([]);
+              setErroCarga(tratarErroApi(error).message);
+            }
+          } finally {
+            if (versao === versaoCarga.current) setCarregando(false);
+          }
+        },
+        mudouBusca ? 400 : 0,
+      );
+
+      return () => {
+        clearTimeout(timer);
+        versaoCarga.current++;
+      };
+    }, [busca, cadastradasPorMim, tentativa]),
   );
 
   const formatarData = (valor?: string) => {
@@ -63,7 +100,10 @@ export default function CategoriasScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.fundo }]}>
       <HeaderComLogout />
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={[styles.tituloSecao, { color: colors.textoPrincipal }]}>
           Categorias
         </Text>
@@ -81,6 +121,54 @@ export default function CategoriasScreen() {
             + Nova categoria
           </Text>
         </TouchableOpacity>
+
+        <View
+          style={[
+            styles.campoBusca,
+            { backgroundColor: colors.superficie, borderColor: colors.borda },
+          ]}
+        >
+          <Ionicons
+            name="search-outline"
+            size={20}
+            color={colors.textoSecundario}
+          />
+          <TextInput
+            style={[styles.inputBusca, { color: colors.textoPrincipal }]}
+            placeholder="Buscar por ID ou nome"
+            placeholderTextColor={colors.textoSecundario}
+            value={busca}
+            onChangeText={alterarBusca}
+            autoCorrect={false}
+            autoCapitalize="none"
+            maxLength={200}
+            accessibilityLabel="Buscar categoria por ID ou nome"
+          />
+          {!!busca && (
+            <TouchableOpacity
+              onPress={() => alterarBusca("")}
+              accessibilityLabel="Limpar pesquisa"
+            >
+              <Ionicons
+                name="close-circle-outline"
+                size={22}
+                color={colors.textoSecundario}
+              />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.linhaFiltro}>
+          <Text style={[styles.textoFiltro, { color: colors.textoPrincipal }]}>
+            Cadastradas por mim
+          </Text>
+          <Switch
+            value={cadastradasPorMim}
+            onValueChange={alterarFiltro}
+            trackColor={{ false: colors.borda, true: colors.primario }}
+            accessibilityLabel="Cadastradas por mim"
+          />
+        </View>
 
         {carregando ? (
           <ActivityIndicator
@@ -122,7 +210,9 @@ export default function CategoriasScreen() {
               color: colors.textoSecundario,
             }}
           >
-            Nenhuma categoria cadastrada.
+            {busca.trim() || cadastradasPorMim
+              ? "Nenhuma categoria encontrada com os filtros informados."
+              : "Nenhuma categoria cadastrada."}
           </Text>
         ) : (
           categorias.map((cat) => (
@@ -285,6 +375,23 @@ export default function CategoriasScreen() {
 }
 
 const styles = StyleSheet.create({
+  campoBusca: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  inputBusca: { flex: 1, fontSize: 14, paddingVertical: 10 },
+  linhaFiltro: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  textoFiltro: { fontSize: 14, fontWeight: "500", flex: 1 },
   container: {
     flex: 1,
   },

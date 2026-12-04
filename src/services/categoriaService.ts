@@ -70,3 +70,22 @@ export async function inativarCategoria(id: string): Promise<void> {
     method: "DELETE",
   });
 }
+
+export async function buscarCategoriasAdmin(
+  busca: string = "",
+  cadastradasPorMim: boolean = false,
+): Promise<CategoriaListagemResponse[]> {
+  const params = new URLSearchParams();
+
+  if (busca.trim()) {
+    params.set("busca", busca.trim());
+  }
+
+  params.set("cadastradasPorMim", String(cadastradasPorMim));
+
+  const response = await apiFetch(`/categoria/admin?${params.toString()}`, {
+    method: "GET",
+  });
+
+  return await response.json();
+}

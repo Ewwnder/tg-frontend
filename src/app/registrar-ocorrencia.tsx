@@ -216,15 +216,21 @@ export default function RegistrarOcorrenciaScreen() {
       });
       if (versao !== versaoEndereco.current) return;
       if (!endereco) throw new Error("Endereço não encontrado.");
-      setLogradouro(endereco.street || "");
-      setBairro(endereco.district || "");
-      setCidade(endereco.city || "");
-      setEstado(endereco.region || "");
+      const logradouroEncontrado = endereco.street?.trim() || "";
+      const bairroEncontrado = endereco.district?.trim() || "";
+      const cidadeEncontrada =
+        endereco.city?.trim() || endereco.subregion?.trim() || "";
+      const estadoEncontrado = endereco.region?.trim() || "";
+
+      setLogradouro(logradouroEncontrado);
+      setBairro(bairroEncontrado);
+      setCidade(cidadeEncontrada);
+      setEstado(estadoEncontrado);
       if (
-        !endereco.street ||
-        !endereco.district ||
-        !endereco.city ||
-        !endereco.region
+        !logradouroEncontrado ||
+        !bairroEncontrado ||
+        !cidadeEncontrada ||
+        !estadoEncontrado
       ) {
         setErroEndereco("Confira e complete os dados do endereço.");
       }
@@ -302,7 +308,7 @@ export default function RegistrarOcorrenciaScreen() {
     let ativo = true;
     const timer = setTimeout(async () => {
       try {
-        // O servidor gera o token da sessão na primeira consulta.
+        // Token mantido apenas para compatibilidade com o endpoint.
         const resposta = await apiFetch("/enderecos/autocomplete", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -323,7 +329,7 @@ export default function RegistrarOcorrenciaScreen() {
         if (ativo && versao === versaoBuscaRua.current)
           setConsultandoRuas(false);
       }
-    }, 400);
+    }, 650);
     setConsultandoRuas(true);
     return () => {
       ativo = false;
@@ -347,13 +353,31 @@ export default function RegistrarOcorrenciaScreen() {
       const dados: DetalhesEndereco = await resposta.json();
       if (!Number.isFinite(dados.latitude) || !Number.isFinite(dados.longitude))
         throw new Error("Endereço sem coordenadas válidas.");
+      // Se o Geoapify não identificar a cidade, tenta a geocodificação
+      // reversa das mesmas coordenadas, sem apagar os outros dados.
+      let cidadeEncontrada = dados.cidade?.trim() || "";
+      if (!cidadeEncontrada) {
+        try {
+          const permissao = await Location.getForegroundPermissionsAsync();
+          if (permissao.granted) {
+            const [endereco] = await Location.reverseGeocodeAsync({
+              latitude: dados.latitude,
+              longitude: dados.longitude,
+            });
+            cidadeEncontrada =
+              endereco?.city?.trim() || endereco?.subregion?.trim() || "";
+          }
+        } catch {
+          // Mantém o campo editável para preenchimento manual.
+        }
+      }
       versaoEndereco.current++;
       setBuscaRua(sugestao.texto);
       setLatitude(String(dados.latitude));
       setLongitude(String(dados.longitude));
       setLogradouro(dados.logradouro || "");
       setBairro(dados.bairro || "");
-      setCidade(dados.cidade || "");
+      setCidade(cidadeEncontrada);
       setEstado(dados.estado || "");
       const regiao = {
         latitude: dados.latitude,
@@ -364,7 +388,7 @@ export default function RegistrarOcorrenciaScreen() {
       setRegiaoMapa(regiao);
       mapaRef.current?.animateToRegion(regiao, 450);
       setErroEndereco(
-        !dados.logradouro || !dados.bairro || !dados.cidade || !dados.estado
+        !dados.logradouro || !dados.bairro || !cidadeEncontrada || !dados.estado
           ? "Confira e complete os dados do endereço."
           : "",
       );
@@ -736,7 +760,7 @@ export default function RegistrarOcorrenciaScreen() {
                 color: colors.textoSecundario,
               }}
             >
-              Google Maps
+              Geoapify • © OpenStreetMap contributors
             </Text>
           </View>
         )}
